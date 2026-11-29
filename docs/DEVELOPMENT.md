@@ -214,7 +214,8 @@ idle ──start()──> starting ──就绪行──> ready ──stop()/退
 | `copy.title` / `copy.kicker` / `copy.readyNote` | ≤ 60 / 48 / 120 字，允许空（空=用内置或隐藏） |
 | `window.widthFactor` | 0.5 – 1 |
 | `animation.videoPath` | 绝对路径；空 = 关闭（不复制、不转码） |
-| `animation.playOnStart` / `fullscreen` / `sound` / `showHint` | 布尔，缺省回默认；声音默认关 |
+| `animation.trigger` | `launch`（默认）/ `ready` / `boot`；非法值回默认 |
+| `animation.fullscreen` / `sound` / `showHint` | 布尔，缺省回默认；声音默认关 |
 | `port` | 0 = 系统分配 |
 | `extraArgs` / `env` | 数组 / 键值对，逐项做类型检查 |
 
@@ -249,14 +250,15 @@ ANSI 颜色由 xterm 自己解析，主进程不做任何转义处理。
 
 ### 6.7 启动动画（`dsh-media` + `StartupAnimation.tsx`）
 
-一段**本地视频**，开屏时盖在一层不透明幕布上，放完 / 跳过后再露出主界面。刻意不引入视频库、也不复制文件：
+一段**本地视频**，在设定的时机盖在一层不透明幕布上，放完 / 跳过后再露出主界面。刻意不引入视频库、也不复制文件：
 
+- **时机**：`animation.trigger` 三档——`launch`（点启动就播，正好盖住等 dsh 的那段死时间，默认）、`ready`（就绪那一瞬间）、`boot`（打开启动器时）。启动中途失败 / 提前停止会立刻收幕，绝不让动画盖住错误。
 - **只存路径**：`animation.videoPath` 是绝对路径，与背景图同一套约定（不复制、不转码、不占打包体积）。
 - **主进程供给**：启动时注册 privileged scheme `dsh-media`；`protocol.handle` 只认 `dsh-media://animation/video`，每次请求都从设置里取出路径（URL 里不带路径，渲染层拿不到任意文件，见 D-11）。按 `Range` 返回 206 + `Readable.toWeb(createReadStream(...))`，大文件流式读取，首帧不用等整个文件。
 - **全屏**：不另开窗口。渲染层先把幕布铺满（不透明），主进程再把主窗口 `setFullScreen(true)`；结束后先 `setFullScreen(false)`（幕布还盖着，看不见窗口跳变）→ 460ms 淡出 → 卸载。省掉了第二套 renderer 入口和一份 bundle。
 - **跳过**：Enter / Esc / 点幕布都行，350ms 内不算（躲开刚打开时的连点惯性）；另有 6s 未起播看门狗兜底。
 - **失败放行**：文件被删、编解码不支持、`play()` 被拒 → 直接淡出露出主界面（D-12）。启动动画永远不能挡住启动。
-- **每次运行只播一次**：`bootDone` 在 App 层，设置面板保存不会重播。
+- **不重播**：`launch` / `ready` 每轮启动只触发一次（`animFiredRef`），一轮结束（stopped/failed）才武装下一轮；`boot` 整个进程只一次。设置面板保存不会重播。
 
 体积：0 个运行时依赖、0 个打包资源；视频留在用户原地，项目只多几 KB 代码。
 
@@ -509,7 +511,7 @@ Release body 模板在仓库外的 `宣传/` 目录有一份可复用（下载�
 | 四色 / slots | 用户可编辑的四个颜色，其余颜色由它推导 |
 | 就绪行 | `dsh` 打印的 `dsh web: http://…?token=…` |
 | 掩码地址 | 把 `?token=` 换成 `••••••` 后展示的地址 |
-| 启动动画 / 开屏 | 开程序时先播的那段本地视频 |
+| 启动动画 | 在设定的时机盖在窗口上的那段本地视频（默认为点「启动 DSH」时，可切成就绪后 / 开屏） |
 | 幕布 | 播放时盖住整个窗口的不透明黑层，播完淡出露出主界面 |
 
 ---

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_BACKGROUND, DEFAULT_COPY, DEFAULT_THEME } from '@shared/defaults'
 import { BackgroundLayer } from './components/BackgroundLayer'
 import { HeroStage } from './components/HeroStage'
@@ -37,8 +37,12 @@ export default function App() {
   const [logOpen, setLogOpen] = useState(false)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
-  /** Once the curtain is up (or there was nothing to play), the shell owns the screen. */
-  const [bootDone, setBootDone] = useState(false)
+  /** The curtain is up: the clip owns the screen until it ends or is skipped. */
+  const [curtain, setCurtain] = useState(false)
+  /** Which launch cycle already fired the clip — it plays once per launch. */
+  const animFiredRef = useRef(false)
+  /** A `boot`-triggered clip fires once per app run, never on a settings save. */
+  const bootFiredRef = useRef(false)
 
   const phase = launcher.status.phase
   const status = launcher.status
@@ -49,10 +53,8 @@ export default function App() {
   const url = status.url
   const webReady = phase === 'ready' && url !== undefined
 
-  /* The intro plays once per run, and only when it is configured and enabled. */
-  const bootAnimation = bootDone ? undefined : settings?.animation
-  const bootPlaying =
-    bootAnimation !== undefined && bootAnimation.videoPath !== null && bootAnimation.playOnStart
+  /* The clip is configured once; when it plays is the user's choice below. */
+  const animation = settings?.animation
 
   /* Palette -> CSS custom properties (launch button + settings panel read them). */
   useEffect(() => {
@@ -73,11 +75,36 @@ export default function App() {
     return () => { alive = false }
   }, [imagePath])
 
-  /* Nothing to play means nothing to wait for: settle the boot state at once. */
+  /*
+   * When the clip plays — the user's `trigger`, evaluated against the phase:
+   * `launch` as the start begins, `ready` the moment dsh reports success, and
+   * `boot` once when the window opens. Deliberately not "every time settings
+   * change": saving the panel must never replay the intro.
+   */
   useEffect(() => {
-    if (bootDone || bootAnimation === undefined || bootPlaying) return
-    setBootDone(true)
-  }, [bootDone, bootAnimation, bootPlaying])
+    if (animation === undefined || animation.videoPath === null || curtain) return
+    if (animation.trigger === 'boot') {
+      if (bootFiredRef.current) return
+      bootFiredRef.current = true
+      setCurtain(true)
+      return
+    }
+    const wanted = animation.trigger === 'launch' ? 'starting' : 'ready'
+    if (phase !== wanted || animFiredRef.current) return
+    animFiredRef.current = true
+    setCurtain(true)
+  }, [animation, phase, curtain])
+
+  /* A launch that ends re-arms the next one. */
+  useEffect(() => {
+    if (phase === 'idle' || phase === 'stopped' || phase === 'failed') animFiredRef.current = false
+  }, [phase])
+
+  /* Never trap the user behind the curtain when a launch dies underneath it. */
+  useEffect(() => {
+    if (!curtain) return
+    if (phase === 'failed' || phase === 'stopped') setCurtain(false)
+  }, [curtain, phase])
 
   /* A failed launch opens the log on its own so the stderr tail is visible. */
   useEffect(() => {
@@ -124,7 +151,7 @@ export default function App() {
   /* Enter launches / opens the Web UI, unless the user is typing in settings. */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Enter' || settingsOpen || bootPlaying || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key !== 'Enter' || settingsOpen || curtain || event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target
       if (target instanceof HTMLElement) {
         const tag = target.tagName
@@ -138,7 +165,7 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [phase, settingsOpen, launcher, bootPlaying])
+  }, [phase, settingsOpen, launcher, curtain])
 
   /* Rename is a list operation, so it saves directly like select/remove do. */
   const renameWorkspace = async (workspaceId: string, name: string): Promise<void> => {
@@ -222,10 +249,10 @@ export default function App() {
           onRenameWorkspace={renameWorkspace}
         />
       ) : null}
-      {bootPlaying && bootAnimation !== undefined ? (
+      {curtain && animation !== undefined ? (
         <StartupAnimation
-          animation={bootAnimation}
-          onDone={() => { setBootDone(true) }}
+          animation={animation}
+          onDone={() => { setCurtain(false) }}
         />
       ) : null}
     </div>

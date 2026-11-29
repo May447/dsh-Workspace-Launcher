@@ -1,4 +1,4 @@
-import type { LauncherAnimation } from '@shared/contract'
+import type { AnimationTrigger, LauncherAnimation } from '@shared/contract'
 import { DEFAULT_ANIMATION } from '@shared/defaults'
 import { Button } from '../ui/Button'
 import { SegmentedControl } from './SegmentedControl'
@@ -12,10 +12,11 @@ export interface AnimationSectionProps {
   onPickVideo(): void
 }
 
-/** `"on"` / `"off"` for the segmented booleans; the stored value stays a boolean. */
-const ON_OFF: readonly SegmentedOption<'on' | 'off'>[] = [
-  { value: 'on', label: '开' },
-  { value: 'off', label: '关' },
+/** The three moments a clip can own. `launch` is the shipped default. */
+const TRIGGER_OPTIONS: readonly SegmentedOption<AnimationTrigger>[] = [
+  { value: 'launch', label: '启动时', hint: '点启动就播' },
+  { value: 'ready', label: '就绪后', hint: 'DSH 成功那一刻' },
+  { value: 'boot', label: '开屏', hint: '打开启动器时' },
 ]
 
 /** Playback switches that read better as one dense row than as three field rows. */
@@ -56,7 +57,7 @@ export function AnimationSection({ animation, saving, onApply, onPickVideo }: An
   const fileName = animation.videoPath === null ? undefined : animation.videoPath.split(/[\\/]/).pop()
   const isDefault =
     animation.videoPath === null &&
-    animation.playOnStart === DEFAULT_ANIMATION.playOnStart &&
+    animation.trigger === DEFAULT_ANIMATION.trigger &&
     animation.fullscreen === DEFAULT_ANIMATION.fullscreen &&
     animation.sound === DEFAULT_ANIMATION.sound &&
     animation.showHint === DEFAULT_ANIMATION.showHint
@@ -92,12 +93,12 @@ export function AnimationSection({ animation, saving, onApply, onPickVideo }: An
         </div>
       </SettingField>
 
-      <SettingField id="settings-animation-play" label="开屏播放">
+      <SettingField id="settings-animation-trigger" label="播放时机">
         <SegmentedControl
-          name="开屏播放"
-          value={animation.playOnStart ? 'on' : 'off'}
-          options={ON_OFF}
-          onChange={(value) => { patch({ playOnStart: value === 'on' }) }}
+          name="播放时机"
+          value={animation.trigger}
+          options={TRIGGER_OPTIONS}
+          onChange={(trigger) => { patch({ trigger }) }}
         />
       </SettingField>
 

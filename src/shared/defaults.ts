@@ -34,12 +34,14 @@ export const DEFAULT_WINDOW: LauncherWindow = {
 
 /**
  * Shipped intro video settings: nothing plays until the user picks a clip.
- * Sound stays off — a boot video that opens in someone's quiet room should not
+ * It plays on launch by default — that is the moment the clip earns its keep
+ * (covering the wait for `dsh`), not on every cold open of the launcher.
+ * Sound stays off: a boot video that opens in someone's quiet room should not
  * be the first thing the machine does out loud.
  */
 export const DEFAULT_ANIMATION: LauncherAnimation = {
   videoPath: null,
-  playOnStart: true,
+  trigger: 'launch',
   fullscreen: true,
   sound: false,
   showHint: true,
@@ -149,7 +151,10 @@ export function normalizeSettings(raw: unknown): LauncherSettings {
     merged.animation = {
       // An empty path means "off"; a moved or deleted file is handled at play time.
       videoPath: typeof animation.videoPath === 'string' && animation.videoPath !== '' ? animation.videoPath : null,
-      playOnStart: flag(animation.playOnStart, DEFAULT_ANIMATION.playOnStart),
+      trigger:
+        animation.trigger === 'launch' || animation.trigger === 'ready' || animation.trigger === 'boot'
+          ? animation.trigger
+          : DEFAULT_ANIMATION.trigger,
       fullscreen: flag(animation.fullscreen, DEFAULT_ANIMATION.fullscreen),
       sound: flag(animation.sound, DEFAULT_ANIMATION.sound),
       showHint: flag(animation.showHint, DEFAULT_ANIMATION.showHint),

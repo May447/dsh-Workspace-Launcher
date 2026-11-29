@@ -8,7 +8,7 @@
  */
 
 /** Bumped whenever a bridge shape changes incompatibly. */
-export const CONTRACT_VERSION = 7
+export const CONTRACT_VERSION = 8
 
 /**
  * User-rewritable strings and display switches.
@@ -70,6 +70,21 @@ export interface LauncherBackground {
 }
 
 /**
+ * When the startup clip plays.
+ *
+ * `launch` is the keeper: the clip covers the wait between pressing "launch
+ * DSH" and the child being usable, which is dead time otherwise. `ready` fires
+ * the moment the ready line lands, `boot` fires once when the window opens.
+ */
+export type AnimationTrigger =
+  /** Every time the user starts `dsh`. */
+  | 'launch'
+  /** The moment `dsh` reports ready. */
+  | 'ready'
+  /** Once, when the launcher window opens. */
+  | 'boot'
+
+/**
  * Startup animation: a local video played over the launcher before the first
  * screen is revealed.
  *
@@ -81,8 +96,8 @@ export interface LauncherBackground {
 export interface LauncherAnimation {
   /** Absolute path of a user-picked video; null = the feature is off. */
   videoPath: string | null
-  /** Play once at app start, before the launcher is revealed. */
-  playOnStart: boolean
+  /** Which moment in the launch plays the clip. */
+  trigger: AnimationTrigger
   /** Stretch the window over the whole screen while the clip plays. */
   fullscreen: boolean
   /** Play the clip's audio; off by default so a boot clip never blasts sound. */
