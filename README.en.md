@@ -8,6 +8,9 @@
 [![Downloads](https://img.shields.io/github/downloads/May447/dsh-Workspace-Launcher/total)](https://github.com/May447/dsh-Workspace-Launcher/releases)
 [![License](https://img.shields.io/github/license/May447/dsh-Workspace-Launcher)](LICENSE)
 
+> **Changing code? Read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) first.**
+> Architecture, the IPC contract workflow, settings normalisation, ten constraints you must not break, debugging recipes, troubleshooting and release steps.
+
 DSH-starter is a **front door + process supervisor**, not another agent runtime. It does four things:
 
 - **Workspace cards**: keep your usual project folders in the launcher, pick one as the `cwd`

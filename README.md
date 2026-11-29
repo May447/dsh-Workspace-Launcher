@@ -8,6 +8,9 @@
 [![Downloads](https://img.shields.io/github/downloads/May447/dsh-Workspace-Launcher/total)](https://github.com/May447/dsh-Workspace-Launcher/releases)
 [![License](https://img.shields.io/github/license/May447/dsh-Workspace-Launcher)](LICENSE)
 
+> **要改代码？先看 [开发与维护文档](docs/DEVELOPMENT.md)。**
+> 架构、IPC 契约流程、设置归一化、10 条不能碰的约束、调试与验证手法、排错手册、发版步骤，都在里面。
+
 DSH-starter 是一层**前端门面 + 进程管理**，不是另一个 agent 运行时。它负责：
 
 - **工作区卡片**：把常用目录做成启动器里的"游戏库"，点谁就用谁当 `cwd`
