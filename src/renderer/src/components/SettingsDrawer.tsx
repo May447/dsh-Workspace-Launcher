@@ -21,11 +21,7 @@ import { ThemeSection } from './settings/ThemeSection'
 import { WindowSection } from './settings/WindowSection'
 import { Button } from './ui/Button'
 import { IconClose, IconChevron, IconPencil, IconTrash } from './icons'
-
-const OPEN_ON_READY_OPTIONS: readonly SegmentedOption<LauncherSettings['openOnReady']>[] = [
-  { value: 'external', label: '系统浏览器' },
-  { value: 'none', label: '不自动打开' },
-]
+import { t } from '@shared/i18n'
 
 export interface SettingsDrawerProps {
   settings: LauncherSettings
@@ -68,6 +64,20 @@ export function SettingsDrawer({
   const [renameValue, setRenameValue] = useState('')
   /** Professional knobs start collapsed: the common path needs none of them. */
   const [advanced, setAdvanced] = useState(false)
+
+  /*
+   * Translated per render: a module-level constant would freeze the labels in
+   * whichever language was active when the module loaded.
+   */
+  const openOnReadyOptions: readonly SegmentedOption<LauncherSettings['openOnReady']>[] = [
+    { value: 'external', label: t('系统浏览器') },
+    { value: 'none', label: t('不自动打开') },
+  ]
+  const languageOptions: readonly SegmentedOption<LauncherSettings['language']>[] = [
+    { value: 'auto', label: t('自动') },
+    { value: 'zh', label: t('中文') },
+    { value: 'en', label: 'English' },
+  ]
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -172,6 +182,16 @@ export function SettingsDrawer({
     }
   }
 
+  /* Language applies on the spot: the whole drawer re-renders in the new table. */
+  const applyLanguage = async (language: LauncherSettings['language']): Promise<void> => {
+    setSaveError(undefined)
+    try {
+      await onSave({ ...settings, language })
+    } catch (error) {
+      setSaveError(messageOf(error))
+    }
+  }
+
   const startRename = (workspaceId: string, name: string): void => {
     setRenamingId(workspaceId)
     setRenameValue(name)
@@ -225,15 +245,25 @@ export function SettingsDrawer({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label="启动器设置">
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={t('启动器设置')}>
         <header className="drawer__head">
-          <h2 className="drawer__title">设置</h2>
-          <button type="button" className="drawer__close" onClick={onClose} aria-label="关闭设置">
+          <h2 className="drawer__title">{t('设置')}</h2>
+          <button type="button" className="drawer__close" onClick={onClose} aria-label={t('关闭设置')}>
             <IconClose size={16} />
           </button>
         </header>
 
         <div className="drawer__body">
+          <section className="group" data-action="languagesec">
+            <h3 className="group__title">{t('语言')}</h3>
+            <SegmentedControl
+              name={t('语言')}
+              value={settings.language}
+              options={languageOptions}
+              onChange={(language) => { void applyLanguage(language) }}
+            />
+          </section>
+
           <BackgroundSection
             background={settings.background}
             saving={saving}
@@ -267,14 +297,14 @@ export function SettingsDrawer({
               onClick={() => { setAdvanced((previous) => !previous) }}
             >
               <IconChevron size={14} dir={advanced ? 'up' : 'down'} />
-              <span className="group__disclosure-title">高级设置</span>
+              <span className="group__disclosure-title">{t('高级设置')}</span>
             </button>
 
             {advanced ? (
               <>
                 <SettingField
                   id="settings-command"
-                  label="dsh 程序位置"
+                  label={t('dsh 程序位置')}
                   error={errors.dshCommand}
                 >
               <input
@@ -291,7 +321,7 @@ export function SettingsDrawer({
 
             <SettingField
               id="settings-profile"
-              label="启动模式"
+              label={t('启动模式')}
               error={errors.profile}
             >
               <input
@@ -308,7 +338,7 @@ export function SettingsDrawer({
 
             <SettingField
               id="settings-port"
-              label="端口"
+              label={t('端口')}
               error={errors.port}
             >
               <input
@@ -323,7 +353,7 @@ export function SettingsDrawer({
               />
             </SettingField>
 
-            <SettingField id="settings-args" label="附加参数">
+            <SettingField id="settings-args" label={t('附加参数')}>
               <ArgsEditor
                 args={draft.extraArgs}
                 onChange={(extraArgs) => {
@@ -336,15 +366,15 @@ export function SettingsDrawer({
           </section>
 
           <section className="group">
-            <h3 className="group__title">就绪之后</h3>
+            <h3 className="group__title">{t('就绪之后')}</h3>
             <SettingField
               id="settings-open-on-ready"
-              label="自动打开方式"
+              label={t('自动打开方式')}
             >
               <SegmentedControl
-                name="就绪后自动打开"
+                name={t('就绪后自动打开')}
                 value={draft.openOnReady}
-                options={OPEN_ON_READY_OPTIONS}
+                options={openOnReadyOptions}
                 onChange={(openOnReady) => {
                   patch({ openOnReady })
                 }}
@@ -353,10 +383,10 @@ export function SettingsDrawer({
           </section>
 
           <section className="group">
-            <h3 className="group__title">终端显示</h3>
+            <h3 className="group__title">{t('终端显示')}</h3>
             <SettingField
               id="settings-font-size"
-              label="日志字号"
+              label={t('日志字号')}
               error={errors.terminalFontSize}
               aside={<span className="value-badge">{draft.terminalFontSize} px</span>}
             >
@@ -377,7 +407,7 @@ export function SettingsDrawer({
 
           {advanced ? (
             <section className="group">
-              <h3 className="group__title">环境变量</h3>
+              <h3 className="group__title">{t('环境变量')}</h3>
               <EnvEditor
                 rows={draft.env}
                 errors={errors.env ?? {}}
@@ -389,9 +419,9 @@ export function SettingsDrawer({
           ) : null}
 
           <section className="group" data-action="workspaces">
-            <h3 className="group__title">工作区</h3>
+            <h3 className="group__title">{t('工作区')}</h3>
             {settings.workspaces.length === 0 ? (
-              <p className="rows__empty">还没有工作区。</p>
+              <p className="rows__empty">{t('还没有工作区。')}</p>
             ) : (
               <ul className="ws-list">
                 {settings.workspaces.map((workspace) => (
@@ -407,7 +437,7 @@ export function SettingsDrawer({
                         maxLength={60}
                         autoFocus
                         spellCheck={false}
-                        aria-label={`重命名工作区 ${workspace.name}`}
+                        aria-label={t('重命名工作区 {name}', { name: workspace.name })}
                         onChange={(event) => { setRenameValue(event.target.value) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') { event.preventDefault(); void commitRename() }
@@ -426,13 +456,13 @@ export function SettingsDrawer({
                           <strong>{workspace.name}</strong>
                           <span>{workspace.path}</span>
                         </span>
-                        {workspace.id === selectedWorkspaceId ? <span className="ws-list__badge">当前</span> : null}
+                        {workspace.id === selectedWorkspaceId ? <span className="ws-list__badge">{t('当前')}</span> : null}
                       </button>
                     )}
                     <button
                       type="button"
                       className="row__icon"
-                      aria-label={`重命名工作区 ${workspace.name}`}
+                      aria-label={t('重命名工作区 {name}', { name: workspace.name })}
                       disabled={renamingId === workspace.id}
                       onClick={() => { startRename(workspace.id, workspace.name) }}
                     >
@@ -441,7 +471,7 @@ export function SettingsDrawer({
                     <button
                       type="button"
                       className="row__remove"
-                      aria-label={`移除工作区 ${workspace.name}`}
+                      aria-label={t('移除工作区 {name}', { name: workspace.name })}
                       disabled={saving || removingId !== undefined}
                       onClick={() => {
                         void removeWorkspace(workspace.id)
@@ -455,7 +485,7 @@ export function SettingsDrawer({
             )}
             <div className="ws-add">
               <Button variant="ghost" size="sm" onClick={onAddWorkspace} loading={picking}>
-                添加工作区
+                {t('添加工作区')}
               </Button>
             </div>
           </section>
@@ -463,20 +493,20 @@ export function SettingsDrawer({
 
         <footer className="drawer__foot">
           <div className="drawer__status">
-            {saveError === undefined ? null : <p className="drawer__save-error">保存失败：{saveError}</p>}
+            {saveError === undefined ? null : <p className="drawer__save-error">{t('保存失败：{error}', { error: saveError })}</p>}
             {saveError !== undefined || problemCount === 0 ? null : (
-              <p className="drawer__problem">还有 {problemCount} 处需要修正，修正后才能保存。</p>
+              <p className="drawer__problem">{t('还有 {count} 处需要修正，修正后才能保存。', { count: problemCount })}</p>
             )}
-            {!dirty && saveError === undefined ? <p className="drawer__clean">没有未保存的改动</p> : null}
+            {!dirty && saveError === undefined ? <p className="drawer__clean">{t('没有未保存的改动')}</p> : null}
           </div>
           <div className="drawer__actions">
             {dirty ? (
               <Button variant="quiet" size="md" onClick={handleReset} disabled={saving}>
-                还原
+                {t('还原')}
               </Button>
             ) : null}
             <Button variant="ghost" size="md" onClick={onClose} disabled={saving}>
-              取消
+              {t('取消')}
             </Button>
             <Button
               variant="primary"
@@ -487,7 +517,7 @@ export function SettingsDrawer({
               loading={saving}
               disabled={!dirty && !showErrors}
             >
-              保存
+              {t('保存')}
             </Button>
           </div>
         </footer>

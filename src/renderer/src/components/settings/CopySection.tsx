@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LauncherCopy } from '@shared/contract'
+import { t } from '@shared/i18n'
 import { SegmentedControl } from './SegmentedControl'
 import { SettingField } from './SettingField'
 
@@ -58,19 +59,19 @@ export function CopySection({ copy, onApply }: CopySectionProps) {
 
   return (
     <section className="group" data-action="copysec">
-      <h3 className="group__title">文案</h3>
-      <SettingField id="settings-copy-title" label="大标题">
+      <h3 className="group__title">{t('文案')}</h3>
+      <SettingField id="settings-copy-title" label={t('大标题')}>
         <input
           id="settings-copy-title"
           className="input"
           value={title}
           maxLength={60}
-          placeholder="（工作区名）"
+          placeholder={t('（工作区名）')}
           onChange={(event) => { setTitle(event.target.value) }}
         />
       </SettingField>
 
-      <SettingField id="settings-copy-app-name" label="品牌名">
+      <SettingField id="settings-copy-app-name" label={t('品牌名')}>
         <input
           id="settings-copy-app-name"
           className="input"
@@ -81,7 +82,7 @@ export function CopySection({ copy, onApply }: CopySectionProps) {
         />
       </SettingField>
 
-      <SettingField id="settings-copy-kicker" label="标题上方小字">
+      <SettingField id="settings-copy-kicker" label={t('标题上方小字')}>
         <input
           id="settings-copy-kicker"
           className="input input--mono"
@@ -92,22 +93,22 @@ export function CopySection({ copy, onApply }: CopySectionProps) {
         />
       </SettingField>
 
-      <SettingField id="settings-copy-ready-note" label="就绪后那句">
+      <SettingField id="settings-copy-ready-note" label={t('就绪后那句')}>
         <input
           id="settings-copy-ready-note"
           className="input"
           value={readyNote}
           maxLength={120}
-          placeholder="在浏览器里干活就行。"
+          placeholder={t('在浏览器里干活就行。')}
           onChange={(event) => { setReadyNote(event.target.value) }}
         />
       </SettingField>
 
-      <SettingField id="settings-copy-show-path" label="工作区路径">
+      <SettingField id="settings-copy-show-path" label={t('工作区路径')}>
         <SegmentedControl
-          name="显示工作区路径"
+          name={t('显示工作区路径')}
           value={copy.showPath ? 'show' : 'hide'}
-          options={PATH_OPTIONS}
+          options={PATH_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
           onChange={(value) => { onApply({ ...copyRef.current, showPath: value === 'show' }) }}
         />
       </SettingField>

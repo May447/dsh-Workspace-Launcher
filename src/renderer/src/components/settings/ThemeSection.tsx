@@ -1,4 +1,5 @@
 import type { LauncherTheme } from '@shared/contract'
+import { t } from '@shared/i18n'
 import { THEME_PRESETS, isCustomSlots, normalizeHex } from '../../theme/palettes'
 import type { ThemePreset } from '../../theme/palettes'
 import { SettingField } from './SettingField'
@@ -37,8 +38,8 @@ export function ThemeSection({ theme, saving, onApply }: ThemeSectionProps) {
 
   return (
     <section className="group">
-      <h3 className="group__title">外观</h3>
-      <div className="theme-grid" role="radiogroup" aria-label="预置配色">
+      <h3 className="group__title">{t('外观')}</h3>
+      <div className="theme-grid" role="radiogroup" aria-label={t('预置配色')}>
         {THEME_PRESETS.map((candidate) => {
           const active = theme.preset === candidate.id
           return (
@@ -50,7 +51,7 @@ export function ThemeSection({ theme, saving, onApply }: ThemeSectionProps) {
               className="theme-card"
               data-active={active}
               disabled={saving}
-              title={candidate.name}
+              title={t(candidate.name)}
               onClick={() => { applyPreset(candidate) }}
             >
               <span className="theme-card__swatch" aria-hidden="true">
@@ -59,24 +60,24 @@ export function ThemeSection({ theme, saving, onApply }: ThemeSectionProps) {
                 <i style={{ background: candidate.slots.primary }} />
                 <i style={{ background: candidate.slots.accent }} />
               </span>
-              <span className="theme-card__name">{candidate.name}</span>
+              <span className="theme-card__name">{t(candidate.name)}</span>
             </button>
           )
         })}
       </div>
 
-      {custom ? <p className="theme-state">当前是自定义配色，选上面任意一套可以还原。</p> : null}
+      {custom ? <p className="theme-state">{t('当前是自定义配色，选上面任意一套可以还原。')}</p> : null}
 
-      <SettingField id="settings-theme-slots" label="四个颜色">
+      <SettingField id="settings-theme-slots" label={t('四个颜色')}>
         <div className="theme-slots">
           {SLOTS.map((slot) => (
             <label className="theme-slot" key={slot.key}>
-              <span className="theme-slot__label">{slot.label}</span>
+              <span className="theme-slot__label">{t(slot.label)}</span>
               <span className="theme-slot__control">
                 <input
                   type="color"
                   className="theme-slot__picker"
-                  aria-label={`${slot.label}颜色`}
+                  aria-label={t('{slot}颜色', { slot: t(slot.label) })}
                   value={normalizeHex(theme[slot.key]) ?? '#000000'}
                   disabled={saving}
                   onChange={(event) => {

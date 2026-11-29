@@ -1,4 +1,5 @@
 import type { LaunchStatus } from '@shared/contract'
+import { t } from '@shared/i18n'
 import { Button } from './ui/Button'
 import { IconPlay, IconStop } from './icons'
 
@@ -26,7 +27,7 @@ export function LaunchDock({ status, canStart, onStart, onStop }: LaunchDockProp
     return (
       <div className="dock">
         <Button variant="ghost" size="lg" leading={<IconStop size={15} />} onClick={onStop}>
-          取消启动
+          {t('取消启动')}
         </Button>
       </div>
     )
@@ -36,7 +37,7 @@ export function LaunchDock({ status, canStart, onStart, onStop }: LaunchDockProp
     return (
       <div className="dock">
         <Button variant="ghost" size="lg" leading={<IconStop size={15} />} onClick={onStop}>
-          停止 DSH
+          {t('停止 DSH')}
         </Button>
       </div>
     )
@@ -52,7 +53,7 @@ export function LaunchDock({ status, canStart, onStart, onStop }: LaunchDockProp
         disabled={!canStart}
         onClick={onStart}
       >
-        {phase === 'failed' || phase === 'stopped' ? '重新启动' : '启动 DSH'}
+        {phase === 'failed' || phase === 'stopped' ? t('重新启动') : t('启动 DSH')}
       </Button>
     </div>
   )

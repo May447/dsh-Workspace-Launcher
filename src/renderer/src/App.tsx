@@ -12,6 +12,7 @@ import { Button } from './components/ui/Button'
 import { IconGear } from './components/icons'
 import { useLauncher } from './hooks/useLauncher'
 import { applyTheme } from './theme/theme'
+import { resolveLanguage, setLocale, t } from '@shared/i18n'
 
 /** Fallback when settings have not loaded yet; the bridge normalizes this value. */
 const DEFAULT_TERMINAL_FONT_SIZE = 13
@@ -48,6 +49,12 @@ export default function App() {
   const status = launcher.status
   const settings = launcher.settings
   const selected = launcher.selected
+  /*
+   * Resolve the UI language before any child renders. `t()` reads a module-level
+   * locale, and doing this in an effect would mean the first frame after a
+   * language switch still paints the old table.
+   */
+  setLocale(resolveLanguage(settings?.language, navigator.language))
   const copy = settings?.copy ?? DEFAULT_COPY
   const imagePath = settings?.background.imagePath ?? null
   const url = status.url
@@ -184,7 +191,7 @@ export default function App() {
 
       {dragging ? (
         <div className="drop-hint" aria-hidden="true">
-          <span className="drop-hint__inner">松手设为背景或启动动画</span>
+          <span className="drop-hint__inner">{t('松手设为背景或启动动画')}</span>
         </div>
       ) : null}
 
@@ -203,9 +210,9 @@ export default function App() {
           leading={<IconGear size={14} />}
           onClick={() => { setSettingsOpen(true) }}
           disabled={settings === undefined}
-          title="设置"
+          title={t('设置')}
         >
-          设置
+          {t('设置')}
         </Button>
       </TitleBar>
 

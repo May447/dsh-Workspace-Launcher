@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LaunchStatus, LauncherSettings, WorkspaceEntry } from '@shared/contract'
+import { t } from '@shared/i18n'
 import { messageOf } from '../lib/errors'
 import { publishLog } from '../lib/logHub'
 
@@ -78,7 +79,7 @@ export function useLauncher(): LauncherController {
         if (alive) setSettings(loaded)
       })
       .catch((error: unknown) => {
-        if (alive) setNotice(`读取设置失败：${messageOf(error)}`)
+        if (alive) setNotice(t('读取设置失败：{error}', { error: messageOf(error) }))
       })
 
     void window.dshStarter
@@ -89,7 +90,7 @@ export function useLauncher(): LauncherController {
         setStatusKnown(true)
       })
       .catch((error: unknown) => {
-        if (alive) setNotice(`读取启动状态失败：${messageOf(error)}`)
+        if (alive) setNotice(t('读取启动状态失败：{error}', { error: messageOf(error) }))
       })
 
     return () => {
@@ -135,7 +136,7 @@ export function useLauncher(): LauncherController {
       const known = loaded.workspaces.some((workspace) => workspace.id === entry.id)
       select(known ? entry.id : (loaded.workspaces[0]?.id ?? entry.id))
     } catch (error) {
-      setNotice(`添加工作区失败：${messageOf(error)}`)
+      setNotice(t('添加工作区失败：{error}', { error: messageOf(error) }))
     } finally {
       setPicking(false)
     }
@@ -149,7 +150,7 @@ export function useLauncher(): LauncherController {
       setStatusKnown(true)
       if (result.workspace !== undefined) select(result.workspace.id)
     } catch (error) {
-      setNotice(`启动请求失败：${messageOf(error)}`)
+      setNotice(t('启动请求失败：{error}', { error: messageOf(error) }))
     }
   }, [select])
 
@@ -159,20 +160,20 @@ export function useLauncher(): LauncherController {
       setStatus(result)
       setStatusKnown(true)
     } catch (error) {
-      setNotice(`停止失败：${messageOf(error)}`)
+      setNotice(t('停止失败：{error}', { error: messageOf(error) }))
     }
   }, [])
 
   const openUi = useCallback(async () => {
     const url = statusRef.current.url
     if (url === undefined) {
-      setNotice('还没有可打开的地址：等 dsh 报告就绪之后再试。')
+      setNotice(t('还没有可打开的地址：等 dsh 报告就绪之后再试。'))
       return
     }
     try {
       await window.dshStarter.openUi(url)
     } catch (error) {
-      setNotice(`打开浏览器失败：${messageOf(error)}`)
+      setNotice(t('打开浏览器失败：{error}', { error: messageOf(error) }))
     }
   }, [])
 

@@ -3,6 +3,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { ITheme } from '@xterm/xterm'
 import type { LogChunk } from '@shared/contract'
+import { t } from '@shared/i18n'
 import '@xterm/xterm/css/xterm.css'
 import { clearLogBuffer, replayLogs, subscribeLogs } from '../lib/logHub'
 import { formatBytes } from '../lib/format'
@@ -223,15 +224,15 @@ export function TerminalPanel({ fontSize, onClose }: TerminalPanelProps) {
   }
 
   return (
-    <section className="logsheet" aria-label="启动日志">
+    <section className="logsheet" aria-label={t('启动日志')}>
       <header className="terminal__bar">
         <span className="terminal__title">
           <span className="terminal__icon" aria-hidden="true">
             <IconTerminal size={14} />
           </span>
-          <span className="terminal__name">启动日志</span>
+          <span className="terminal__name">{t('启动日志')}</span>
           <span className="terminal__meta">
-            {lineCount} 行 · {formatBytes(byteCount)}
+            {t('{count} 行', { count: lineCount })} · {formatBytes(byteCount)}
           </span>
         </span>
 
@@ -241,24 +242,24 @@ export function TerminalPanel({ fontSize, onClose }: TerminalPanelProps) {
             className="terminal__tool"
             aria-pressed={follow}
             data-on={follow}
-            title={follow ? '日志自动滚到底部（滚上去会自动暂停）' : '滚回底部并恢复自动跟随'}
+            title={follow ? t('日志自动滚到底部（滚上去会自动暂停）') : t('滚回底部并恢复自动跟随')}
             onClick={toggleFollow}
           >
             <span className="terminal__follow-dot" aria-hidden="true" />
-            {follow ? '跟随中' : '已暂停'}
+            {follow ? t('跟随中') : t('已暂停')}
           </button>
-          <button type="button" className="terminal__tool" title="清空终端内容（不影响正在运行的 dsh）" onClick={clearLog}>
+          <button type="button" className="terminal__tool" title={t('清空终端内容（不影响正在运行的 dsh）')} onClick={clearLog}>
             <IconTrash size={13} />
-            <span>清空</span>
+            <span>{t('清空')}</span>
           </button>
           <button
             type="button"
             className="terminal__tool"
-            title="收起日志面板"
+            title={t('收起日志面板')}
             onClick={onClose}
           >
             <IconChevron size={13} dir="up" />
-            <span>收起</span>
+            <span>{t('收起')}</span>
           </button>
         </div>
       </header>
@@ -267,8 +268,8 @@ export function TerminalPanel({ fontSize, onClose }: TerminalPanelProps) {
         <div ref={hostRef} className="terminal__host" />
         {lineCount === 0 ? (
           <div className="terminal__empty">
-            <span>dsh 的输出会实时滚在这里</span>
-            <span className="terminal__empty-sub">stdout 保持原本 ANSI 颜色，stderr 用暖红标出</span>
+            <span>{t('dsh 的输出会实时滚在这里')}</span>
+            <span className="terminal__empty-sub">{t('stdout 保持原本 ANSI 颜色，stderr 用暖红标出')}</span>
           </div>
         ) : null}
       </div>

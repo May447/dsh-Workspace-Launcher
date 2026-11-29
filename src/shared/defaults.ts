@@ -1,4 +1,5 @@
 import type { LauncherAnimation, LauncherBackground, LauncherCopy, LauncherSettings, LauncherTheme, LauncherWindow } from '@shared/contract'
+import { isLocale } from '@shared/i18n'
 
 /** Shipped theme: only the launch button and the settings panel read these. */
 export const DEFAULT_THEME: LauncherTheme = {
@@ -63,6 +64,8 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
    * a file manager, and the user's own browser already has their logins.
    */
   openOnReady: 'external',
+  /* Follow the system on first run: a Chinese desktop stays Chinese, an English one just works. */
+  language: 'auto',
   terminalFontSize: 13,
   theme: { ...DEFAULT_THEME },
   background: { ...DEFAULT_BACKGROUND },
@@ -99,6 +102,7 @@ export function normalizeSettings(raw: unknown): LauncherSettings {
   if (Number.isInteger(input.port) && (input.port as number) >= 0 && (input.port as number) <= 65535) merged.port = input.port as number
   // `window` was removed when the embedded Web UI window was dropped.
   if (input.openOnReady === 'none' || input.openOnReady === 'external') merged.openOnReady = input.openOnReady
+  if (input.language === 'auto' || isLocale(input.language)) merged.language = input.language
   if (typeof input.terminalFontSize === 'number' && input.terminalFontSize >= 9 && input.terminalFontSize <= 24) merged.terminalFontSize = input.terminalFontSize
   if (Array.isArray(input.extraArgs)) merged.extraArgs = input.extraArgs.filter((arg): arg is string => typeof arg === 'string')
   if (typeof input.env === 'object' && input.env !== null && !Array.isArray(input.env)) {

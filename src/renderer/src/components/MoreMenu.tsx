@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '@shared/i18n'
 import { displayUrl } from '../lib/format'
 import { Button } from './ui/Button'
 import { IconCheck, IconCopy, IconExternal, IconMore, IconTerminal } from './icons'
@@ -77,17 +78,17 @@ export function MoreMenu({ ready, url, logOpen, onOpen, onToggleLog }: MoreMenuP
         aria-expanded={open}
         leading={<IconMore size={14} />}
         onClick={() => { setOpen((previous) => !previous) }}
-        title="启动器菜单"
+        title={t('启动器菜单')}
       >
-        更多
+        {t('更多')}
       </Button>
 
       {open ? (
-        <div className="moremenu__panel" role="menu" aria-label="启动器菜单">
+        <div className="moremenu__panel" role="menu" aria-label={t('启动器菜单')}>
           <div className="moremenu__head">
             <span className="moremenu__dot" data-ready={ready} aria-hidden="true" />
             <span className="moremenu__head-label">Web GUI</span>
-            <span className="moremenu__head-state">{ready ? '已就绪' : '未启动'}</span>
+            <span className="moremenu__head-state">{ready ? t('已就绪') : t('未启动')}</span>
           </div>
 
           {url === undefined ? null : (
@@ -105,7 +106,7 @@ export function MoreMenu({ ready, url, logOpen, onOpen, onToggleLog }: MoreMenuP
             onClick={run(onOpen)}
           >
             <IconExternal size={14} />
-            打开 Web GUI
+            {t('打开 Web GUI')}
           </button>
 
           <button
@@ -117,7 +118,7 @@ export function MoreMenu({ ready, url, logOpen, onOpen, onToggleLog }: MoreMenuP
             onClick={() => { void copy() }}
           >
             {copied === 'ok' ? <IconCheck size={14} /> : <IconCopy size={14} />}
-            {copied === 'ok' ? '已复制' : copied === 'fail' ? '复制失败' : '复制地址'}
+            {copied === 'ok' ? t('已复制') : copied === 'fail' ? t('复制失败') : t('复制地址')}
           </button>
 
           <div className="moremenu__sep" role="separator" />
@@ -132,7 +133,7 @@ export function MoreMenu({ ready, url, logOpen, onOpen, onToggleLog }: MoreMenuP
             onClick={run(onToggleLog)}
           >
             <IconTerminal size={14} />
-            {logOpen ? '收起启动日志' : '启动日志'}
+            {logOpen ? t('收起启动日志') : t('启动日志')}
           </button>
         </div>
       ) : null}

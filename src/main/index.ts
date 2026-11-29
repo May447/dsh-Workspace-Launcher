@@ -5,6 +5,7 @@ import { Readable } from 'node:stream'
 import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, protocol, screen, session, shell } from 'electron'
 import { CHANNELS, type LaunchStatus, type LauncherSettings, type LauncherWindow, type StartOptions, type WorkspaceEntry } from '@shared/contract'
 import { normalizeSettings } from '@shared/defaults'
+import { resolveLanguage, setLocale, t } from '@shared/i18n'
 import { sizeFor } from '@shared/window-shape'
 import { LaunchEngine } from './engine'
 import { SettingsStore } from './settings-store'
@@ -313,6 +314,8 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.settingsSave, async (_event, next: LauncherSettings) => {
     const saved = await settings.save(next)
     settingsSnapshot = saved
+    /* Main-process messages (dialogs, engine errors) speak the same language. */
+    setLocale(resolveLanguage(saved.language, app.getLocale()))
     applyWindowShape(saved.window)
     return saved
   })
@@ -349,9 +352,9 @@ function registerIpc(): void {
 
   ipcMain.handle(CHANNELS.backgroundPick, async (): Promise<string | null> => {
     const result = await dialog.showOpenDialog({
-      title: '选择背景图片',
+      title: t('选择背景图片'),
       properties: ['openFile'],
-      filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }],
+      filters: [{ name: t('图片'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }],
     })
     const first = result.filePaths[0]
     return result.canceled || first === undefined ? null : first
@@ -379,11 +382,11 @@ function registerIpc(): void {
   /* The clip itself is streamed by the `dsh-media` protocol; only the pick lives here. */
   ipcMain.handle(CHANNELS.animationPick, async (): Promise<string | null> => {
     const result = await dialog.showOpenDialog({
-      title: '选择启动动画',
+      title: t('选择启动动画'),
       properties: ['openFile'],
       filters: [
-        { name: '视频', extensions: ['mp4', 'webm', 'mov', 'm4v', 'ogv'] },
-        { name: '所有文件', extensions: ['*'] },
+        { name: t('视频'), extensions: ['mp4', 'webm', 'mov', 'm4v', 'ogv'] },
+        { name: t('所有文件'), extensions: ['*'] },
       ],
     })
     const first = result.filePaths[0]
@@ -613,6 +616,8 @@ if (hasSingleInstanceLock) void app.whenReady().then(async () => {
   app.on('web-contents-created', (_event, contents) => { hardenWebContents(contents) })
   const current = await settings.get()
   settingsSnapshot = current
+  /* Before any window or dialog exists: pick the language once, early. */
+  setLocale(resolveLanguage(current.language, app.getLocale()))
   launcherWindow = createLauncherWindow(current.window)
 
   if (smokeMode) {

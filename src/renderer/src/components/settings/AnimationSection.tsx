@@ -1,5 +1,6 @@
 import type { AnimationTrigger, LauncherAnimation } from '@shared/contract'
 import { DEFAULT_ANIMATION } from '@shared/defaults'
+import { t } from '@shared/i18n'
 import { Button } from '../ui/Button'
 import { SegmentedControl } from './SegmentedControl'
 import type { SegmentedOption } from './SegmentedControl'
@@ -62,48 +63,56 @@ export function AnimationSection({ animation, saving, onApply, onPickVideo }: An
     animation.sound === DEFAULT_ANIMATION.sound &&
     animation.showHint === DEFAULT_ANIMATION.showHint
 
+  /* `TRIGGER_OPTIONS` carries the Chinese source text; translate as it renders
+     so a language switch does not need a module reload. */
+  const triggerOptions = TRIGGER_OPTIONS.map((option) => ({
+    value: option.value,
+    label: t(option.label),
+    hint: option.hint === undefined ? undefined : t(option.hint),
+  }))
+
   return (
     <section className="group" data-action="animationsec">
       <div className="group__head">
-        <h3 className="group__title">启动动画</h3>
+        <h3 className="group__title">{t('启动动画')}</h3>
         <Button
           variant="quiet"
           size="sm"
           disabled={saving || isDefault}
           onClick={() => { onApply({ ...DEFAULT_ANIMATION }) }}
         >
-          重置
+          {t('重置')}
         </Button>
       </div>
 
       <SettingField
         id="settings-animation-video"
-        label="视频"
+        label={t('视频文件')}
         aside={fileName === undefined ? undefined : <span className="value-badge" title={animation.videoPath ?? ''}>{fileName}</span>}
       >
         <div className="bg-image-actions">
           <Button variant="ghost" size="sm" onClick={onPickVideo} disabled={saving} data-action="animationpick">
-            选择视频
+            {t('选择视频')}
           </Button>
           {animation.videoPath === null ? null : (
             <Button variant="quiet" size="sm" onClick={() => { patch({ videoPath: null }) }} disabled={saving}>
-              清除
+              {t('清除')}
             </Button>
           )}
         </div>
       </SettingField>
 
-      <SettingField id="settings-animation-trigger" label="播放时机">
+      <SettingField id="settings-animation-trigger" label={t('播放时机')}>
         <SegmentedControl
-          name="播放时机"
+          name={t('播放时机')}
           value={animation.trigger}
-          options={TRIGGER_OPTIONS}
+          options={triggerOptions}
           onChange={(trigger) => { patch({ trigger }) }}
         />
       </SettingField>
 
-      <SettingField id="settings-animation-options" label="播放选项">
-        <div className="toggle-row" role="group" aria-label="播放选项">
+      <SettingField id="settings-animation-options" label={t('播放选项')}>
+        <div className="toggle-row" role="group" aria-label={t('播放选项')}>
           {PLAY_OPTIONS.map((option) => {
             const on = animation[option.key]
             return (
@@ -116,7 +125,7 @@ export function AnimationSection({ animation, saving, onApply, onPickVideo }: An
                 disabled={saving}
                 onClick={() => { toggle(option.key) }}
               >
-                {option.label}
+                {t(option.label)}
               </button>
             )
           })}

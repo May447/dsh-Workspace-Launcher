@@ -1,4 +1,5 @@
 import type { LaunchStatus, LauncherCopy, LauncherSettings, WorkspaceEntry } from '@shared/contract'
+import { t } from '@shared/i18n'
 import { PHASE_COPY, isLive } from '../lib/phase'
 import { Button } from './ui/Button'
 import { ErrorNotice } from './ErrorNotice'
@@ -46,10 +47,10 @@ export function HeroStage({
   const path = current?.path
   /** First run, or every workspace was removed: the stage has to teach the flow. */
   const empty = settings !== undefined && settings.workspaces.length === 0 && !live
-  const note = phase === 'ready' && copy.readyNote !== '' ? copy.readyNote : PHASE_COPY[phase].description
+  const note = phase === 'ready' && copy.readyNote !== '' ? copy.readyNote : t(PHASE_COPY[phase].description)
 
   return (
-    <section className="visual" data-phase={phase} aria-label="启动舞台">
+    <section className="visual" data-phase={phase} aria-label={t('启动舞台')}>
       {copy.kicker === '' ? null : <span className="visual__eyebrow">{copy.kicker}</span>}
 
       <h1 className="visual__title">{title}</h1>
@@ -62,25 +63,25 @@ export function HeroStage({
       {phase === 'starting' ? <div className="visual__progress" aria-hidden="true" /> : null}
 
       {empty ? (
-        <section className="empty-start" aria-label="还没有工作区">
+        <section className="empty-start" aria-label={t('还没有工作区')}>
           <div className="empty-start__head">
             <span className="empty-start__icon" aria-hidden="true">
               <IconFolder size={18} />
             </span>
             <div className="empty-start__copy">
-              <h2 className="empty-start__title">先挑一个工作目录</h2>
+              <h2 className="empty-start__title">{t('先挑一个工作目录')}</h2>
             </div>
           </div>
 
           <ol className="empty-start__steps">
-            <li>选目录</li>
-            <li>按启动</li>
-            <li>浏览器里干活</li>
+            <li>{t('选目录')}</li>
+            <li>{t('按启动')}</li>
+            <li>{t('浏览器里干活')}</li>
           </ol>
 
           <div className="empty-start__actions">
             <Button variant="ghost" size="md" leading={<IconFolder size={14} />} loading={picking} onClick={onAddWorkspace}>
-              选择目录
+              {t('选择目录')}
             </Button>
           </div>
         </section>

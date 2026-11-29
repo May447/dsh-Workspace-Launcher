@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LauncherWindow } from '@shared/contract'
 import { DEFAULT_WINDOW } from '@shared/defaults'
+import { t } from '@shared/i18n'
 import { WIDTH_FACTOR_RANGE, WINDOW_RATIOS, sizeFor } from '@shared/window-shape'
 import { Button } from '../ui/Button'
 import { SegmentedControl } from './SegmentedControl'
@@ -51,7 +52,7 @@ export function WindowSection({ shape, onApply }: WindowSectionProps) {
   return (
     <section className="group" data-action="windowsec">
       <div className="group__head">
-        <h3 className="group__title">窗口</h3>
+        <h3 className="group__title">{t('窗口')}</h3>
         <Button
           variant="quiet"
           size="sm"
@@ -62,13 +63,13 @@ export function WindowSection({ shape, onApply }: WindowSectionProps) {
             onApply({ ...DEFAULT_WINDOW })
           }}
         >
-          重置
+          {t('重置')}
         </Button>
       </div>
 
-      <SettingField id="settings-window-ratio" label="比例">
+      <SettingField id="settings-window-ratio" label={t('比例')}>
         <SegmentedControl
-          name="窗口比例"
+          name={t('窗口比例')}
           value={shape.ratio}
           options={RATIO_OPTIONS}
           onChange={(ratio) => { onApply({ ...shapeRef.current, ratio }) }}
@@ -77,7 +78,7 @@ export function WindowSection({ shape, onApply }: WindowSectionProps) {
 
       <SettingField
         id="settings-window-scale"
-        label="宽度占比"
+        label={t('宽度占比')}
         aside={<span className="value-badge">{preview(live)}</span>}
       >
         <input

@@ -44,12 +44,12 @@ v0.1. Working: Electron + React + electron-vite project, IPC contract, settings 
 
 ## Install (no toolchain needed)
 
-Grab a build from [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) (current: **v0.2.0**; the version in each filename changes with the release):
+Grab a build from [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) (current: **v0.3.0**; the version in each filename changes with the release):
 
 | Artifact | Use |
 | --- | --- |
-| `DSH-starter-Setup-0.2.0.exe` | Normal install: pick a path, get desktop / start-menu shortcuts |
-| `DSH-starter-0.2.0-portable.exe` | Single-file portable build, no install |
+| `DSH-starter-Setup-0.3.0.exe` | Normal install: pick a path, get desktop / start-menu shortcuts |
+| `DSH-starter-0.3.0-portable.exe` | Single-file portable build, no install |
 | `.dmg` / `.AppImage` | macOS / Linux |
 
 A working `dsh` is still required (on `PATH`, or an absolute path in Settings). **The launcher does not bundle dsh.**
@@ -91,6 +91,7 @@ Key fields:
   "env": { "DSH_HOME": "~/.dsh" },  // extra environment for the child
   "port": 0,                        // 0 = OS-assigned
   "openOnReady": "external",        // external | none
+  "language": "auto",               // UI language: auto (follow system) | zh | en
   "theme": {                        // four slots; everything else is derived
     "preset": "midnight",
     "background": "#0b0f1a",
@@ -206,8 +207,9 @@ Size reference (Windows x64, Electron 45): the unpacked directory is ~310 MB (mo
 - **Highly customisable**: window aspect ratio (16:9 / 16:10 / 21:9 / 2:1) and its share of the work area apply live, and the headline, brand name, kicker line, ready sentence and path visibility are all editable (Settings → 文案; an empty headline falls back to the workspace name), and workspaces can be renamed in place; the panel also carries backdrop / palette / open-on-ready / font size / advanced (command, profile, port, args, env)
 - **Startup clip**: a local video that plays when you press "launch DSH" — switchable to "when dsh is ready" or "when the launcher opens" (Settings → 启动动画, or just drop a video on the window); optional full-screen, optional sound, optional skip hint; Enter / Esc / a click skips it any time; a failed launch drops the curtain immediately so the error stays visible. The file is never copied, transcoded or bundled — the main process streams it
 - Interactive terminal stays in the DSH Web GUI sidebar; packaging via electron-builder (NSIS/dmg/AppImage)
+- **English and Chinese UI**: Settings → Language (follow system / 中文 / English) switches the whole renderer plus the main-process dialogs and launch errors; the table is keyed by the Chinese source text and falls back to Chinese for anything untranslated
 
-Known gaps: UI strings are Chinese-only (no i18n); no first-run tour; builds are unsigned.
+Known gaps: no first-run tour; builds are unsigned.
 
 ## Security
 

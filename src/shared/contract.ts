@@ -7,8 +7,10 @@
  * main process answers the same channels. Change it in one place only.
  */
 
+import type { LanguageSetting } from './i18n'
+
 /** Bumped whenever a bridge shape changes incompatibly. */
-export const CONTRACT_VERSION = 8
+export const CONTRACT_VERSION = 9
 
 /**
  * User-rewritable strings and display switches.
@@ -145,6 +147,8 @@ export interface LauncherSettings {
   port: number
   /** What to do with the printed URL once the child reports ready. */
   openOnReady: 'none' | 'external'
+  /** UI language; `auto` follows the system locale. */
+  language: LanguageSetting
   /** xterm font size, in px, for the launch-log terminal. */
   terminalFontSize: number
   /** Four-slot colour theme; only the launch button and settings use it. */

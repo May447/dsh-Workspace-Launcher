@@ -44,12 +44,12 @@ v0.1 可用。已落地：Electron + React + electron-vite 工程、IPC 契约�
 
 ## 安装（不想编译）
 
-去 [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) 下载对应产物（当前版本 **v0.2.0**，文件名里的 `0.2.0` 会随版本变）：
+去 [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) 下载对应产物（当前版本 **v0.3.0**，文件名里的 `0.3.0` 会随版本变）：
 
 | 产物 | 适合 |
 | --- | --- |
-| `DSH-starter-Setup-0.2.0.exe` | 常规安装：可选安装路径，建桌面 / 开始菜单快捷方式 |
-| `DSH-starter-0.2.0-portable.exe` | 单文件便携版，免安装，放 U 盘也能跑 |
+| `DSH-starter-Setup-0.3.0.exe` | 常规安装：可选安装路径，建桌面 / 开始菜单快捷方式 |
+| `DSH-starter-0.3.0-portable.exe` | 单文件便携版，免安装，放 U 盘也能跑 |
 | `.dmg` / `.AppImage` | macOS / Linux |
 
 前提：本机有可用的 `dsh`（PATH 上，或在设置里填绝对路径）。**启动器自己不带 dsh。**
@@ -90,6 +90,7 @@ pnpm dev
   "env": { "DSH_HOME": "~/.dsh" },  // 子进程环境变量
   "port": 0,                        // 0 = 由系统分配
   "openOnReady": "external",        // 默认交给系统浏览器；none | external
+  "language": "auto",               // 界面语言：auto（跟随系统）| zh | en
   "theme": {                        // 四个颜色槽，其余由对比度自动推导
     "preset": "midnight",
     "background": "#0b0f1a",
@@ -202,8 +203,9 @@ pnpm run dist     # 当前平台的安装包（Windows 走 NSIS）
 - **高自定义**：窗口比例（16:9 / 16:10 / 21:9 / 2:1）与宽度占比可调、改完立即生效；大标题、品牌名、标题上方小字、就绪后那句、是否显示路径都能改（设置 → 文案，大标题留空则用工作区名），工作区可原地重命名；设置面板（内联浮卡）另有背景 / 配色 / 就绪方式 / 字号 / 高级（命令、模式、端口、参数、环境变量）
 - **启动动画**：一段本地视频，默认在点「启动 DSH」时播放（也可切成「就绪后」/「开屏」；设置 → 启动动画，或直接把视频拖进窗口）；可临时铺满屏幕、可开声音、可显示跳过提示；Enter / Esc / 点一下随时跳过；启动失败会立刻收幕，不让动画挡住报错；视频只存路径、由主进程流式读取，**不复制、不转码、不占安装包**
 - 可交互终端复用 DSH Web GUI 右侧栏；electron-builder 打包（NSIS/dmg/AppImage，ASCII 路径构建）
+- **中英双语界面**：设置 → 语言（自动跟随系统 / 中文 / English），渲染层、主进程对话框与启动错误一起切；词表以中文原文为 key，缺词回退中文
 
-已知未做：界面文案 i18n（目前只有中文）；首启引导；打包未签名。
+已知未做：首启引导；打包未签名。
 
 ## 安全
 

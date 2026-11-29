@@ -22,6 +22,7 @@
 
 import { existsSync, statSync } from 'node:fs'
 import { extname, isAbsolute, join, resolve } from 'node:path'
+import { t } from '@shared/i18n'
 
 /** How the final executable is launched. */
 export type SpawnKind =
@@ -222,7 +223,7 @@ function windowsPlan(executable: string, args: readonly string[], env: NodeJS.Pr
 function cmdPlan(executable: string, args: readonly string[], env: NodeJS.ProcessEnv): CommandResolution {
   const comspec = windowsSystemFile(env, join('System32', 'cmd.exe'), 'cmd.exe')
   if (comspec === undefined) {
-    return { ok: false, error: '找不到 cmd.exe：Windows 的 ComSpec/System32 不可用，无法运行 dsh 的 .cmd/.bat 入口。' }
+    return { ok: false, error: t('找不到 cmd.exe：Windows 的 ComSpec/System32 不可用，无法运行 dsh 的 .cmd/.bat 入口。') }
   }
   const commandLine = [quoteCmdCommandPath(executable), ...args.map((arg) => quoteCmdArgument(arg, true))].join(' ')
   return {
@@ -244,7 +245,7 @@ function powershellPlan(script: string, args: readonly string[], env: NodeJS.Pro
     windowsSystemFile(env, join('System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), 'pwsh.exe') ??
     findOnWindowsPath('powershell.exe', env)
   if (powershell === undefined) {
-    return { ok: false, error: `找不到 powershell.exe，无法运行 .ps1 入口：${script}` }
+    return { ok: false, error: t('找不到 powershell.exe，无法运行 .ps1 入口：{script}', { script }) }
   }
   const scriptArgs = ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args]
   return {
@@ -267,11 +268,11 @@ function resolveWindows(command: string, args: readonly string[], env: NodeJS.Pr
     : findOnWindowsPath(command, env)
   if (executable === undefined) {
     const hint = hasSeparator
-      ? `找不到 dsh 命令文件：${command}`
-      : `PATH 上找不到命令行「${command}」（查找了 PATH 中的 .COM/.EXE/.BAT/.CMD）`
+      ? t('找不到 dsh 命令文件：{path}', { path: command })
+      : t('PATH 上找不到命令行「{command}」（查找了 PATH 中的 .COM/.EXE/.BAT/.CMD）', { command })
     return {
       ok: false,
-      error: `${hint}。请在设置里填写 dsh 的绝对路径，或确认它已安装。`,
+      error: t('{hint}。请在设置里填写 dsh 的绝对路径，或确认它已安装。', { hint }),
     }
   }
   return windowsPlan(executable, args, env)
@@ -282,7 +283,7 @@ function resolveUnix(command: string, args: readonly string[], env: NodeJS.Proce
   if (command.includes('/')) {
     const target = isAbsolute(command) ? command : resolve(cwd, command)
     if (!existsSync(target) || !isFile(target)) {
-      return { ok: false, error: `找不到 dsh 命令文件：${target}。请在设置里填写 dsh 的绝对路径，或确认它已安装。` }
+      return { ok: false, error: t('找不到 dsh 命令文件：{path}。请在设置里填写 dsh 的绝对路径，或确认它已安装。', { path: target }) }
     }
     return {
       ok: true,
@@ -313,7 +314,7 @@ function resolveUnix(command: string, args: readonly string[], env: NodeJS.Proce
       }
     }
   }
-  return { ok: false, error: `PATH 上找不到命令行「${command}」。请在设置里填写 dsh 的绝对路径，或确认它已安装。` }
+  return { ok: false, error: t('PATH 上找不到命令行「{command}」。请在设置里填写 dsh 的绝对路径，或确认它已安装。', { command }) }
 }
 
 /**
@@ -332,19 +333,19 @@ export function resolveCommand(
   const cwd = options.cwd ?? process.cwd()
   const raw = unquoteCommand(command.trim())
   if (raw === '') {
-    return { ok: false, error: 'dsh 命令为空：请填写 dsh 的绝对路径，或 PATH 上的命令名。' }
+    return { ok: false, error: t('dsh 命令为空：请填写 dsh 的绝对路径，或 PATH 上的命令名。') }
   }
   if (raw.includes('\0')) {
-    return { ok: false, error: 'dsh 命令包含非法字符（NUL）。' }
+    return { ok: false, error: t('dsh 命令包含非法字符（NUL）。') }
   }
   const invalidArg = args.find((arg) => arg.includes('\0') || arg.includes('\n') || arg.includes('\r'))
   if (invalidArg !== undefined) {
-    return { ok: false, error: '参数中包含换行或 NUL 字符，无法安全传递给子进程。' }
+    return { ok: false, error: t('参数中包含换行或 NUL 字符，无法安全传递给子进程。') }
   }
   if (/\s/.test(raw) && !/[\\/]/.test(raw) && extname(raw) === '') {
     return {
       ok: false,
-      error: `dsh 命令「${raw}」包含空格，看起来像把参数写进了命令里。命令请只填可执行文件本身，参数填到“额外参数”里。`,
+      error: t('dsh 命令「{raw}」包含空格，看起来像把参数写进了命令里。命令请只填可执行文件本身，参数填到“额外参数”里。', { raw }),
     }
   }
   return isWindowsPlatform(platform) ? resolveWindows(raw, args, env, cwd) : resolveUnix(raw, args, env, cwd)

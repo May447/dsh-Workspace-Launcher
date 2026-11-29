@@ -1,4 +1,5 @@
 import type { LauncherSettings } from '@shared/contract'
+import { t } from '@shared/i18n'
 
 /** Rows carry ids so React keys survive add/remove/reorder while editing. */
 export interface DraftArg {
@@ -78,28 +79,29 @@ export function validateDraft(draft: SettingsDraft, base: LauncherSettings): Dra
   const errors: DraftErrors = {}
 
   const dshCommand = draft.dshCommand.trim()
-  if (dshCommand === '') errors.dshCommand = 'dsh 命令不能为空'
+  if (dshCommand === '') errors.dshCommand = t('dsh 命令不能为空')
 
   const profile = draft.profile.trim()
-  if (profile === '') errors.profile = 'profile 不能为空'
+  if (profile === '') errors.profile = t('profile 不能为空')
 
   const portText = draft.port.trim()
   let port = Number.NaN
-  if (!/^\d+$/.test(portText)) errors.port = '端口必须是 0–65535 的整数'
+  if (!/^\d+$/.test(portText)) errors.port = t('端口必须是 0–65535 的整数')
   else {
     port = Number(portText)
     if (!Number.isInteger(port) || port < PORT_RANGE.min || port > PORT_RANGE.max) {
-      errors.port = '端口必须在 0–65535 之间（0 = 自动挑选）'
+      errors.port = t('端口必须在 0–65535 之间（0 = 自动挑选）')
     }
   }
 
   const fontText = draft.terminalFontSize.trim()
   let terminalFontSize = Number.NaN
-  if (!/^\d+$/.test(fontText)) errors.terminalFontSize = `终端字号必须是 ${String(FONT_SIZE_RANGE.min)}–${String(FONT_SIZE_RANGE.max)} 的整数`
-  else {
+  if (!/^\d+$/.test(fontText)) {
+    errors.terminalFontSize = t('终端字号必须是 {min}–{max} 的整数', { min: FONT_SIZE_RANGE.min, max: FONT_SIZE_RANGE.max })
+  } else {
     terminalFontSize = Number(fontText)
     if (!Number.isInteger(terminalFontSize) || terminalFontSize < FONT_SIZE_RANGE.min || terminalFontSize > FONT_SIZE_RANGE.max) {
-      errors.terminalFontSize = `终端字号必须在 ${String(FONT_SIZE_RANGE.min)}–${String(FONT_SIZE_RANGE.max)} 之间`
+      errors.terminalFontSize = t('终端字号必须在 {min}–{max} 之间', { min: FONT_SIZE_RANGE.min, max: FONT_SIZE_RANGE.max })
     }
   }
 
@@ -111,19 +113,19 @@ export function validateDraft(draft: SettingsDraft, base: LauncherSettings): Dra
     const value = row.value
     if (key === '' && value.trim() === '') continue
     if (key === '') {
-      envErrors[row.id] = '键不能为空'
+      envErrors[row.id] = t('键不能为空')
       continue
     }
     if (!ENV_KEY_PATTERN.test(key)) {
-      envErrors[row.id] = '键名只能包含字母、数字、下划线，且不能以数字开头'
+      envErrors[row.id] = t('键名只能包含字母、数字、下划线，且不能以数字开头')
       continue
     }
     if (seenKeys.has(key)) {
-      envErrors[row.id] = '键名重复'
+      envErrors[row.id] = t('键名重复')
       continue
     }
     if (/[\r\n]/.test(value)) {
-      envErrors[row.id] = '值里不能有换行'
+      envErrors[row.id] = t('值里不能有换行')
       continue
     }
     seenKeys.add(key)

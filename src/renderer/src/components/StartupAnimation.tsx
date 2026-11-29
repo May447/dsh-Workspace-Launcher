@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LauncherAnimation } from '@shared/contract'
+import { t } from '@shared/i18n'
 
 /** How long the black curtain takes to dissolve into the launcher. */
 const FADE_OUT_MS = 460
@@ -151,7 +152,7 @@ export function StartupAnimation({ animation, onDone }: StartupAnimationProps) {
     <div
       className="boot-anim"
       data-fading={fading}
-      aria-label="启动动画"
+      aria-label={t('启动动画')}
       onPointerDown={onCurtainPointerDown}
     >
       {armed ? (
@@ -176,7 +177,7 @@ export function StartupAnimation({ animation, onDone }: StartupAnimationProps) {
       </div>
 
       {animation.showHint && hintVisible && !fading ? (
-        <span className="boot-anim__hint">按 Enter 跳过</span>
+        <span className="boot-anim__hint">{t('按 Enter 跳过')}</span>
       ) : null}
     </div>
   )

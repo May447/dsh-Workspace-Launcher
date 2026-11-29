@@ -25,6 +25,7 @@ import { statSync } from 'node:fs'
 import type { LaunchPhase, LaunchStatus, LauncherSettings, LogChunk, WorkspaceEntry } from '@shared/contract'
 import { mergeEnv, resolveCommand, type SpawnPlan } from './command'
 import { delay, requestForcedStop, requestGracefulStop } from './process-tree'
+import { t } from '@shared/i18n'
 
 /**
  * The ready line printed by `dsh` once its HTTP server listens:
@@ -129,30 +130,31 @@ function summarizeTail(tail: string, maxLength = 400): string {
 /** Turn a spawn error into something a human can act on; never expose a stack. */
 function humanizeSpawnError(error: unknown, plan: SpawnPlan): string {
   const detail = error as NodeJS.ErrnoException
-  const prefix = `无法启动 dsh（${plan.display}）`
+  const cmd = plan.display
   switch (detail.code) {
     case 'ENOENT':
-      return `${prefix}：找不到可执行文件。请检查 dsh 命令路径，或确认它已经安装。`
+      return t('无法启动 dsh（{cmd}）：找不到可执行文件。请检查 dsh 命令路径，或确认它已经安装。', { cmd })
     case 'EACCES':
-      return `${prefix}：没有执行权限。`
+      return t('无法启动 dsh（{cmd}）：没有执行权限。', { cmd })
     case 'EPERM':
-      return `${prefix}：系统拒绝了执行（权限不足）。`
+      return t('无法启动 dsh（{cmd}）：系统拒绝了执行（权限不足）。', { cmd })
     case 'UNKNOWN':
-      return `${prefix}：Windows 拒绝启动该命令（可能不是可执行文件，或被安全策略拦截）。`
+      return t('无法启动 dsh（{cmd}）：Windows 拒绝启动该命令（可能不是可执行文件，或被安全策略拦截）。', { cmd })
     default:
-      return `${prefix}：${detail.message === '' ? '未知错误' : detail.message}`
+      return t('无法启动 dsh（{cmd}）：{detail}', { cmd, detail: detail.message === '' ? t('未知错误') : detail.message })
   }
 }
 
 /** Compose the human error for a process that died before / after readiness. */
 function exitErrorMessage(code: number | null, signal: NodeJS.Signals | null, tail: string, afterReady: boolean): string {
   const how = code === null
-    ? `被信号 ${signal ?? 'unknown'} 终止`
-    : `退出码 ${String(code)}`
-  const context = afterReady ? '运行中' : '报告就绪前'
+    ? t('被信号 {signal} 终止', { signal: signal ?? 'unknown' })
+    : t('退出码 {code}', { code: String(code) })
+  const context = afterReady ? t('运行中') : t('报告就绪前')
   const summary = summarizeTail(tail)
-  const base = `dsh 在${context}退出（${how}）`
-  return summary === '' ? `${base}。` : `${base}：${summary}`
+  return summary === ''
+    ? t('dsh 在{context}退出（{how}）。', { context, how })
+    : t('dsh 在{context}退出（{how}）：{summary}', { context, how, summary })
 }
 
 /** Resolve a URL printed on the ready line, rejecting anything that is not HTTP. */
@@ -210,7 +212,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
     const env = mergeEnv(baseEnv, settings.env ?? {}, this.#platform)
     const cwd = workspace?.path
     if (cwd !== undefined && cwd !== '' && !directoryExists(cwd)) {
-      return this.immediateFailure(`工作区目录不存在或不是文件夹：${cwd}。请在设置里重新选择工作区。`, workspace)
+      return this.immediateFailure(t('工作区目录不存在或不是文件夹：{cwd}。请在设置里重新选择工作区。', { cwd }), workspace)
     }
 
     const resolution = resolveCommand(settings.dshCommand, args, {
@@ -250,7 +252,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
       closed: false,
       readyTimer: setTimeout(() => {
         if (this.#run !== run || run.ready || run.closed) return
-        this.fail(run, `dsh 在 ${String(this.readyTimeoutMs / 1000)} 秒内没有报告就绪。请检查 profile 与额外参数，或查看上面的输出日志。`)
+        this.fail(run, t('dsh 在 {seconds} 秒内没有报告就绪。请检查 profile 与额外参数，或查看上面的输出日志。', { seconds: String(this.readyTimeoutMs / 1000) }))
       }, this.readyTimeoutMs),
     }
     this.#run = run
@@ -263,7 +265,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
       workspace,
       commandLine: plan.display,
     })
-    this.emitLog('system', `启动：${plan.display}\n`)
+    this.emitLog('system', `${t('启动：{cmd}', { cmd: plan.display })}\n`)
 
     child.stdout?.setEncoding('utf8')
     child.stderr?.setEncoding('utf8')
@@ -295,7 +297,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
     if (run === undefined) return this.getStatus()
     run.stopRequested = true
     this.clearRunTimers(run)
-    this.emitLog('system', '正在停止 dsh…\n')
+    this.emitLog('system', `${t('正在停止 dsh…')}\n`)
     await this.terminate(run)
     return this.getStatus()
   }
@@ -389,7 +391,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
       workspace: run.workspace,
       commandLine: run.plan.display,
     })
-    this.emitLog('system', `就绪：${url}\n`)
+    this.emitLog('system', `${t('就绪：{url}', { url })}\n`)
   }
 
   /** Mark the launch as failed and kill the child tree. */
@@ -405,7 +407,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
       workspace: run.workspace,
       commandLine: run.plan.display,
     })
-    this.emitLog('system', `启动失败：${message}\n`)
+    this.emitLog('system', `${t('启动失败：{message}', { message })}\n`)
     void this.terminate(run)
   }
 
@@ -421,7 +423,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
     let error: string | undefined
     if (run.aborted) {
       phase = 'failed'
-      error = this.#status.error ?? '启动失败，子进程已退出。'
+      error = this.#status.error ?? t('启动失败，子进程已退出。')
     } else if (run.stopRequested) {
       phase = 'stopped'
     } else if (run.ready) {
@@ -450,7 +452,10 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
       commandLine: run.plan.display,
       ...(error === undefined ? {} : { error }),
     })
-    this.emitLog('system', `dsh 已退出（退出码 ${String(code)}${signal === null ? '' : `，信号 ${String(signal)}`}）\n`)
+    this.emitLog('system', `${t('dsh 已退出（退出码 {code}{signal}）', {
+      code: String(code),
+      signal: signal === null ? '' : t('，信号 {signal}', { signal: String(signal) }),
+    })}\n`)
   }
 
   /** Idempotent shutdown driver: one sequence per run. */
@@ -494,7 +499,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
     let error: string | undefined
     if (run.aborted || (run.ready && !run.stopRequested)) {
       phase = 'failed'
-      error = this.#status.error ?? '未能确认 dsh 子进程退出，已按强制结束处理。'
+      error = this.#status.error ?? t('未能确认 dsh 子进程退出，已按强制结束处理。')
     } else {
       phase = 'stopped'
     }
@@ -510,7 +515,7 @@ export class LaunchEngine extends EventEmitter<LaunchEvents> {
       commandLine: run.plan.display,
       ...(error === undefined ? {} : { error }),
     })
-    this.emitLog('system', '未能确认 dsh 正常退出，已按强制结束处理。\n')
+    this.emitLog('system', `${t('未能确认 dsh 正常退出，已按强制结束处理。')}\n`)
   }
 
   /** Cancel both timers owned by a run. */

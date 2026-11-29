@@ -1,8 +1,8 @@
 # 开发与维护文档
 
 > 面向接手维护的人和 AI agent。目标：**读完这一份就能改代码、能验证、能发版**，不用回头问原作者。
-> 仓库：`May447/dsh-Workspace-Launcher`（产品名仍是 DSH-starter）｜ 版本：0.2.0 ｜ 许可：MIT
-> 最后更新：2026-11-29（v0.2.0 发布：启动动画 + 冒烟收尸修复）
+> 仓库：`May447/dsh-Workspace-Launcher`（产品名仍是 DSH-starter）｜ 版本：0.3.0 ｜ 许可：MIT
+> 最后更新：2026-11-29（v0.3.0：中英双语 + 启动动画时机可配）
 
 ---
 
@@ -76,6 +76,7 @@ src/
     contract.ts    IPC 契约 + 持久化类型 + CONTRACT_VERSION
     defaults.ts    默认值 + normalizeSettings（所有外部输入的守门人）
     window-shape.ts 比例 → 像素的换算（主进程与设置面板共用）
+    i18n.ts        中英词表 + t() / setLocale()（以中文原文为 key）
   renderer/src/
     App.tsx               外壳装配 + 背景图/视频拖放 + 开屏动画挂载
     hooks/useLauncher.ts  状态与日志的唯一来源
@@ -188,7 +189,7 @@ idle ──start()──> starting ──就绪行──> ready ──stop()/退
 | `clipboard:write` | invoke | 写系统剪贴板 |
 | `launch:log` / `launch:status-event` | event | 主进程 → 渲染进程 |
 
-`CONTRACT_VERSION = 7`，preload 暴露为 `window.dshStarter.version`。
+`CONTRACT_VERSION = 9`，preload 暴露为 `window.dshStarter.version`。
 
 **新增一个能力的完整步骤（缺一步就会运行时报错）**
 
@@ -213,6 +214,7 @@ idle ──start()──> starting ──就绪行──> ready ──stop()/退
 | `copy.appName` | ≤ 40 字，空则回默认 |
 | `copy.title` / `copy.kicker` / `copy.readyNote` | ≤ 60 / 48 / 120 字，允许空（空=用内置或隐藏） |
 | `window.widthFactor` | 0.5 – 1 |
+| `language` | `auto`（默认，跟随系统）/ `zh` / `en`；非法值回 `auto` |
 | `animation.videoPath` | 绝对路径；空 = 关闭（不复制、不转码） |
 | `animation.trigger` | `launch`（默认）/ `ready` / `boot`；非法值回默认 |
 | `animation.fullscreen` / `sound` / `showHint` | 布尔，缺省回默认；声音默认关 |
@@ -261,6 +263,19 @@ ANSI 颜色由 xterm 自己解析，主进程不做任何转义处理。
 - **不重播**：`launch` / `ready` 每轮启动只触发一次（`animFiredRef`），一轮结束（stopped/failed）才武装下一轮；`boot` 整个进程只一次。设置面板保存不会重播。
 
 体积：0 个运行时依赖、0 个打包资源；视频留在用户原地，项目只多几 KB 代码。
+
+---
+
+### 6.8 多语言（`shared/i18n.ts`）
+
+词表以**中文原文为 key**：`t('设置')`、`t('保存失败：{error}', { error })`。好处是 key 不会和显示文案脱节、缺词自动回退中文、加文案不用登记 key；代价是中文改字必须同步改 `EN` 里那一条（改不到就退化成中文，不会崩）。
+
+- **当前语言**存在 `settings.language`（`auto` / `zh` / `en`），由 `normalizeSettings` 守门
+- 渲染层：`App` 每次渲染先 `setLocale(resolveLanguage(settings.language, navigator.language))`，子组件随后才 `t()`——放进 effect 会晚一帧，切语言瞬间能看到旧表
+- 主进程：`whenReady` 时与每次 `settings:save` 后都 `setLocale(...)`，所以系统对话框（选图 / 选动画）和启动错误跟界面同一语言
+- **不要在模块顶层常量里调 `t()`**：语言会在模块加载那一刻被冻住。`lib/phase.ts`、`theme/palettes.ts`、`theme/backgrounds.ts` 保持中文原文，在渲染处 `t(...)`；`lib/errors.ts` / `lib/settingsDraft.ts` 是函数内构造，可以直接用
+- 用户自定义的 `copy` 字段**不进词表**：那是用户自己的文案，不该被翻译
+- 新增文案：中文 + `t()` 包起来；要英文就在 `EN` 里补同名条目
 
 ---
 
@@ -452,7 +467,7 @@ Release body 模板在仓库外的 `宣传/` 目录有一份可复用（下载�
 ## 14. 已知限制与待办
 
 1. **无「恢复默认设置」按钮** —— 用户改乱了只能删 `settings.json`。建议在设置抽屉底部加动作（二次确认，工作区可选保留）。
-2. **界面无 i18n** —— 文案硬编码中文（约 100 条）。用户自定义的 `copy` 字段**不进**字典，只有内置默认值需要翻译。
+2. **界面已双语（0.3.0）** —— 但用户自定义的 `copy` 字段不进词表；新增中文文案若忘了补 `EN`，英文界面会显示中文（静默回退，不报错）。
 3. **无 CI** —— typecheck/build 靠手跑。建议 Actions：push/PR 跑 `pnpm typecheck && pnpm build`，tag 时打包上传 Release。
 4. **未签名** —— 可选 Azure Trusted Signing（约 $9.99/月）。
 5. **无首启引导** —— 空态卡片承担了说明。
@@ -513,6 +528,8 @@ Release body 模板在仓库外的 `宣传/` 目录有一份可复用（下载�
 | 掩码地址 | 把 `?token=` 换成 `••••••` 后展示的地址 |
 | 启动动画 | 在设定的时机盖在窗口上的那段本地视频（默认为点「启动 DSH」时，可切成就绪后 / 开屏） |
 | 幕布 | 播放时盖住整个窗口的不透明黑层，播完淡出露出主界面 |
+| 词表 / dictionary | `shared/i18n.ts` 里「中文原文 → 英文」的映射表 |
+| 语言 setting | `auto`（跟随系统）/ `zh` / `en`，存在 `settings.json` |
 
 ---
 

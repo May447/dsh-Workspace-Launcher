@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LauncherBackground } from '@shared/contract'
+import { t } from '@shared/i18n'
 import { BACKGROUND_PRESETS } from '../../theme/backgrounds'
 import { Button } from '../ui/Button'
 import { SettingField } from './SettingField'
@@ -54,8 +55,8 @@ export function BackgroundSection({ background, saving, onApply, onPickImage }: 
 
   return (
     <section className="group">
-      <h3 className="group__title">背景</h3>
-      <div className="bg-grid" role="radiogroup" aria-label="内置背景">
+      <h3 className="group__title">{t('背景')}</h3>
+      <div className="bg-grid" role="radiogroup" aria-label={t('内置背景')}>
         {BACKGROUND_PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -65,18 +66,18 @@ export function BackgroundSection({ background, saving, onApply, onPickImage }: 
             className="bg-card"
             data-active={background.preset === preset.id}
             disabled={saving}
-            title={preset.name}
+            title={t(preset.name)}
             onClick={() => { patch({ preset: preset.id }) }}
           >
             <span className="bg-card__art" style={{ backgroundImage: preset.image }} aria-hidden="true" />
-            <span className="bg-card__name">{preset.name}</span>
+            <span className="bg-card__name">{t(preset.name)}</span>
           </button>
         ))}
       </div>
 
       <SettingField
         id="settings-bg-image"
-        label="自己的图片"
+        label={t('自己的图片')}
         aside={
           background.imagePath === null ? undefined : (
             <span className="value-badge" title={background.imagePath}>
@@ -87,11 +88,11 @@ export function BackgroundSection({ background, saving, onApply, onPickImage }: 
       >
         <div className="bg-image-actions">
           <Button variant="ghost" size="sm" onClick={onPickImage} disabled={saving}>
-            选择图片
+            {t('选择图片')}
           </Button>
           {background.imagePath === null ? null : (
             <Button variant="quiet" size="sm" onClick={() => { patch({ imagePath: null }) }} disabled={saving}>
-              清除
+              {t('清除')}
             </Button>
           )}
         </div>
@@ -99,7 +100,7 @@ export function BackgroundSection({ background, saving, onApply, onPickImage }: 
 
       <SettingField
         id="settings-bg-dim"
-        label="暗度"
+        label={t('暗度')}
         aside={<span className="value-badge">{Math.round(dim * 100)}%</span>}
       >
         <input
@@ -116,7 +117,7 @@ export function BackgroundSection({ background, saving, onApply, onPickImage }: 
 
       <SettingField
         id="settings-bg-blur"
-        label="模糊"
+        label={t('模糊')}
         aside={<span className="value-badge">{blur} px</span>}
       >
         <input

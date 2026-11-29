@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '@shared/i18n'
 import { describeLaunchError } from '../lib/errors'
 import { IconAlert, IconChevron } from './icons'
 
@@ -30,7 +31,7 @@ export function ErrorNotice({ error }: ErrorNoticeProps) {
           onClick={() => setShowDetail((previous) => !previous)}
         >
           <IconChevron size={13} dir={showDetail ? 'up' : 'down'} />
-          技术细节
+          {t('技术细节')}
         </button>
         {showDetail ? <pre className="error-notice__detail">{copy.detail}</pre> : null}
       </div>

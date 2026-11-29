@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import type { DraftEnv } from '../../lib/settingsDraft'
 import { blankEnv } from '../../lib/settingsDraft'
 import { IconClose, IconPlus } from '../icons'
@@ -23,7 +24,7 @@ export function EnvEditor({ rows, errors, onChange }: EnvEditorProps) {
 
   return (
     <div className="rows">
-      {rows.length === 0 ? <p className="rows__empty">没有环境变量覆盖。</p> : null}
+      {rows.length === 0 ? <p className="rows__empty">{t('没有环境变量覆盖。')}</p> : null}
       {rows.map((row) => {
         const error = errors[row.id]
         return (
@@ -32,7 +33,7 @@ export function EnvEditor({ rows, errors, onChange }: EnvEditorProps) {
               className="input row__key"
               value={row.key}
               placeholder="DSH_HOME"
-              aria-label="环境变量名"
+              aria-label={t('环境变量名')}
               spellCheck={false}
               onChange={(event) => { patch(row.id, { key: event.target.value }) }}
             />
@@ -41,11 +42,11 @@ export function EnvEditor({ rows, errors, onChange }: EnvEditorProps) {
               className="input"
               value={row.value}
               placeholder="E:\\path\\to\\dsh-home"
-              aria-label="环境变量值"
+              aria-label={t('环境变量值')}
               spellCheck={false}
               onChange={(event) => { patch(row.id, { value: event.target.value }) }}
             />
-            <button type="button" className="row__remove" aria-label="删除这个环境变量" onClick={() => { remove(row.id) }}>
+            <button type="button" className="row__remove" aria-label={t('删除这个环境变量')} onClick={() => { remove(row.id) }}>
               <IconClose size={13} />
             </button>
             {error === undefined ? null : <p className="row__error">{error}</p>}
@@ -54,7 +55,7 @@ export function EnvEditor({ rows, errors, onChange }: EnvEditorProps) {
       })}
       <button type="button" className="rows__add" onClick={() => { onChange([...rows, blankEnv()]) }}>
         <IconPlus size={13} />
-        添加变量
+        {t('添加变量')}
       </button>
     </div>
   )
