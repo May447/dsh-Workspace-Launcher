@@ -5,6 +5,7 @@ import { HeroStage } from './components/HeroStage'
 import { LaunchDock } from './components/LaunchDock'
 import { MoreMenu } from './components/MoreMenu'
 import { SettingsDrawer } from './components/SettingsDrawer'
+import { StartupAnimation } from './components/StartupAnimation'
 import { TerminalPanel } from './components/TerminalPanel'
 import { TitleBar } from './components/TitleBar'
 import { Button } from './components/ui/Button'
@@ -17,6 +18,9 @@ const DEFAULT_TERMINAL_FONT_SIZE = 13
 
 /** Drop a picture on the window to make it the wallpaper. */
 const IMAGE_DROP = /\.(png|jpe?g|webp|bmp)$/i
+
+/** Drop a clip on the window to make it the startup animation. */
+const VIDEO_DROP = /\.(mp4|webm|mov|m4v|ogv)$/i
 
 /**
  * Launcher shell.
@@ -33,6 +37,8 @@ export default function App() {
   const [logOpen, setLogOpen] = useState(false)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  /** Once the curtain is up (or there was nothing to play), the shell owns the screen. */
+  const [bootDone, setBootDone] = useState(false)
 
   const phase = launcher.status.phase
   const status = launcher.status
@@ -42,6 +48,11 @@ export default function App() {
   const imagePath = settings?.background.imagePath ?? null
   const url = status.url
   const webReady = phase === 'ready' && url !== undefined
+
+  /* The intro plays once per run, and only when it is configured and enabled. */
+  const bootAnimation = bootDone ? undefined : settings?.animation
+  const bootPlaying =
+    bootAnimation !== undefined && bootAnimation.videoPath !== null && bootAnimation.playOnStart
 
   /* Palette -> CSS custom properties (launch button + settings panel read them). */
   useEffect(() => {
@@ -62,12 +73,18 @@ export default function App() {
     return () => { alive = false }
   }, [imagePath])
 
+  /* Nothing to play means nothing to wait for: settle the boot state at once. */
+  useEffect(() => {
+    if (bootDone || bootAnimation === undefined || bootPlaying) return
+    setBootDone(true)
+  }, [bootDone, bootAnimation, bootPlaying])
+
   /* A failed launch opens the log on its own so the stderr tail is visible. */
   useEffect(() => {
     if (phase === 'failed') setLogOpen(true)
   }, [phase])
 
-  /* Drag a picture anywhere on the window to set it as the backdrop. */
+  /* Drag a picture or a clip anywhere on the window: backdrop vs. intro. */
   useEffect(() => {
     if (settings === undefined) return
 
@@ -82,10 +99,16 @@ export default function App() {
       event.preventDefault()
       setDragging(false)
       const file = event.dataTransfer?.files?.[0]
-      if (file === undefined || !IMAGE_DROP.test(file.name)) return
+      if (file === undefined) return
       const path = window.dshStarter.pathForFile(file)
       if (path === '') return
-      void launcher.saveSettings({ ...settings, background: { ...settings.background, imagePath: path } })
+      if (IMAGE_DROP.test(file.name)) {
+        void launcher.saveSettings({ ...settings, background: { ...settings.background, imagePath: path } })
+        return
+      }
+      if (VIDEO_DROP.test(file.name)) {
+        void launcher.saveSettings({ ...settings, animation: { ...settings.animation, videoPath: path } })
+      }
     }
 
     window.addEventListener('dragover', onDragOver)
@@ -101,7 +124,7 @@ export default function App() {
   /* Enter launches / opens the Web UI, unless the user is typing in settings. */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Enter' || settingsOpen || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key !== 'Enter' || settingsOpen || bootPlaying || event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target
       if (target instanceof HTMLElement) {
         const tag = target.tagName
@@ -115,7 +138,7 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [phase, settingsOpen, launcher])
+  }, [phase, settingsOpen, launcher, bootPlaying])
 
   /* Rename is a list operation, so it saves directly like select/remove do. */
   const renameWorkspace = async (workspaceId: string, name: string): Promise<void> => {
@@ -134,7 +157,7 @@ export default function App() {
 
       {dragging ? (
         <div className="drop-hint" aria-hidden="true">
-          <span className="drop-hint__inner">松手设为背景</span>
+          <span className="drop-hint__inner">松手设为背景或启动动画</span>
         </div>
       ) : null}
 
@@ -197,6 +220,12 @@ export default function App() {
           onSelectWorkspace={launcher.select}
           onAddWorkspace={() => { void launcher.addWorkspace() }}
           onRenameWorkspace={renameWorkspace}
+        />
+      ) : null}
+      {bootPlaying && bootAnimation !== undefined ? (
+        <StartupAnimation
+          animation={bootAnimation}
+          onDone={() => { setBootDone(true) }}
         />
       ) : null}
     </div>

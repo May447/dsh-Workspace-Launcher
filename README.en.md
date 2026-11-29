@@ -104,6 +104,13 @@ Key fields:
     "dim": 0.35,
     "blur": 0
   },
+  "animation": {                    // startup clip: a local video, path only
+    "videoPath": null,              // absolute path; null = off
+    "playOnStart": true,            // play once when the launcher opens
+    "fullscreen": true,             // go full-screen while it plays, restore after
+    "sound": false,                 // muted by default
+    "showHint": true                // show "press Enter to skip"
+  },
   "workspaces": [{ "id": "…", "name": "…", "path": "…" }]
 }
 ```
@@ -144,10 +151,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke.ps1 -Out .dev-
 # -Ui settings,advanced   click [data-action] controls before capturing
 # -Ui more,log            open the log drawer from the "more" menu
 # -Ui settings,copysec    scroll the drawer to the copy section
+# -SendKey Enter          send one keystroke before capturing (skip the startup clip)
 # -WindowCapture          also save <Out>-window.png (native window buttons included)
 ```
 
-It launches the app detached, waits for the screenshot, then reaps any `dsh` orphans. `--capture <png>` writes a frame, `--dump-dom <txt>` writes `body.innerText`, `--capture-delay <ms>` adds settle time, and `--capture-window <png>` grabs the composited window (`capturePage` cannot see the OS window-controls strip).
+It launches the app detached, waits for the screenshot, then reaps only its own process tree. `--capture <png>` writes a frame, `--dump-dom <txt>` writes `body.innerText`, `--capture-delay <ms>` adds settle time, `--capture-window <png>` grabs the composited window (`capturePage` cannot see the OS window-controls strip), and `--send-key <key>` sends one keystroke before capturing (e.g. `Enter` to skip the startup clip).
 
 A real launch needs a working `dsh`. For local development `.dev\dsh-web-test.cmd` points `DSH_HOME` at the checkout and runs the CLI from there; set `dshCommand` to that file.
 
@@ -196,6 +204,7 @@ Size reference (Windows x64, Electron 45): the unpacked directory is ~310 MB (mo
 - Runs `dsh` as a hidden background child (no console window); on ready it opens **only in your system browser**
 - Four-colour theme (background / surface / primary / accent): eight presets plus custom, applied **only to the launch button and the settings panel**, with text contrast derived automatically
 - **Highly customisable**: window aspect ratio (16:9 / 16:10 / 21:9 / 2:1) and its share of the work area apply live, and the headline, brand name, kicker line, ready sentence and path visibility are all editable (Settings → 文案; an empty headline falls back to the workspace name), and workspaces can be renamed in place; the panel also carries backdrop / palette / open-on-ready / font size / advanced (command, profile, port, args, env)
+- **Startup clip**: a local video plays before the launcher appears (Settings → 启动动画, or just drop a video on the window); optional full-screen, optional sound, optional skip hint; Enter / Esc / a click skips it any time. The file is never copied, transcoded or bundled — the main process streams it — and a broken clip fails open instead of blocking the app
 - Interactive terminal stays in the DSH Web GUI sidebar; packaging via electron-builder (NSIS/dmg/AppImage)
 
 Known gaps: UI strings are Chinese-only (no i18n); no first-run tour; builds are unsigned.

@@ -34,7 +34,9 @@ export interface LauncherController {
  * selected workspace card, and the actions the UI can invoke.
  */
 export function useLauncher(): LauncherController {
-  const [settings, setSettings] = useState<LauncherSettings>()
+  /* The preload hands over the settings it read before the first paint, so the
+     shell renders with the user's own theme/copy/backdrop on frame one. */
+  const [settings, setSettings] = useState<LauncherSettings | undefined>(() => window.dshStarter.initialSettings)
   const [status, setStatus] = useState<LaunchStatus>({ phase: 'idle' })
   const [statusKnown, setStatusKnown] = useState(false)
   const [notice, setNotice] = useState<string>()

@@ -66,7 +66,7 @@ pnpm dist             # 当前平台安装包
 ```
 src/
   main/            主进程
-    index.ts       窗口、IPC 注册、安全加固、调试旗标、before-quit 关停
+    index.ts       窗口、IPC 注册、安全加固、`dsh-media` 协议、调试旗标、before-quit 关停
     engine.ts      LaunchEngine：spawn / 就绪识别 / 状态机 / 超时 / 停止（核心）
     command.ts     命令解析与引号处理（绝对路径 / PATH 裸名 / .cmd / .bat / .ps1）
     process-tree.ts Windows 进程树强杀（先快照子树，再 taskkill /T /F）
@@ -77,7 +77,7 @@ src/
     defaults.ts    默认值 + normalizeSettings（所有外部输入的守门人）
     window-shape.ts 比例 → 像素的换算（主进程与设置面板共用）
   renderer/src/
-    App.tsx               外壳装配 + 背景图拖放
+    App.tsx               外壳装配 + 背景图/视频拖放 + 开屏动画挂载
     hooks/useLauncher.ts  状态与日志的唯一来源
     lib/phase.ts          相位 → 文案（PHASE_COPY）
     lib/format.ts         掩码 token、路径截断
@@ -86,7 +86,7 @@ src/
     lib/errors.ts         IPC 错误 → 人话
     components/           见 §7
     theme/                四色主题推导、预设配色、内置壁纸
-    styles/               tokens / base / layout / shell / settings / controls / overlay / terminal / theme-settings
+    styles/               tokens / base / layout / shell / settings / controls / overlay / animation / terminal / theme-settings
 scripts/smoke.ps1         无界面冒烟：启动 → 截图 → DOM dump → 收尸
 docs/                     本文件 + DESIGN.md + HANDOVER.md + screenshots/
 build/icon.png            应用图标（electron-builder 由它生成 exe 图标）
@@ -102,9 +102,9 @@ resources/icon.png        运行时窗口图标（打包进 extraResources）
 │  React 组件树                                              │
 │    useLauncher ── 唯一状态源（settings / status / log）      │
 │         │                                                  │
-│         └── window.dshStarter（preload 暴露的 14 个方法）    │
+│         └── window.dshStarter（preload 桥，见 §6.2）             │
 └───────────────────────────┬────────────────────────────────┘
-                            │ IPC（12 个通道，见 §6.2）
+                            │ IPC（15 个通道，见 §6.2）
 ┌───────────────────────────┴────────────────────────────────┐
 │  主进程                                                     │
 │    registerIpc()  ── 校验参数 → 调 engine / settings        │
@@ -132,11 +132,12 @@ resources/icon.png        运行时窗口图标（打包进 extraResources）
 | 文件 | 职责 | 改动风险 |
 | --- | --- | --- |
 | `main/engine.ts` | 进程状态机与就绪识别 | 高（影响启动成功率） |
-| `main/index.ts` | 窗口、IPC、安全、退出 | 高（安全与退出清理） |
+| `main/index.ts` | 窗口、IPC、安全、退出、`dsh-media` 媒体协议 | 高（安全与退出清理） |
 | `shared/contract.ts` | 契约 | 高（三处同步） |
 | `shared/defaults.ts` | 默认值与归一化 | 中（老配置兼容） |
 | `renderer/hooks/useLauncher.ts` | 状态编排 | 中（全 UI 依赖） |
 | `renderer/components/*` | 展示 | 低（但注意 §8 的布局约束） |
+| `renderer/components/StartupAnimation.tsx` | 开屏视频幕布：播放 / 跳过 / 淡出 / 失败放行 | 低（但失败必须放行，见 D-12） |
 | `renderer/theme/theme.ts` | 四色 → token | 中（对比度） |
 
 ---
@@ -172,19 +173,22 @@ idle ──start()──> starting ──就绪行──> ready ──stop()/退
 
 ### 6.2 IPC 契约
 
-`src/shared/contract.ts` 是**唯一事实源**。现有 12 个通道：
+`src/shared/contract.ts` 是**唯一事实源**。现有 15 个通道：
 
 | 通道 | 方向 | 说明 |
 | --- | --- | --- |
 | `settings:get` / `settings:save` | invoke | 读写设置；save 后主进程顺带应用窗口形状 |
+| `settings:sync` | sendSync | preload 在首帧前同步读设置（防闪出厂默认值） |
 | `workspace:pick` | invoke | 系统目录选择框 → `WorkspaceEntry` |
 | `launch:start` / `launch:stop` / `launch:status` | invoke | 生命周期 |
 | `ui:open` | invoke | 仅 http/https，交 `shell.openExternal` |
 | `background:pick` / `background:load` | invoke | 选图 / 读图（读图限定当前选中路径） |
+| `animation:pick` | invoke | 选开屏视频（只返回路径，文件由 `dsh-media` 协议供给） |
+| `window:fullscreen` | invoke | 开屏播放期间临时全屏 / 播完还原 |
 | `clipboard:write` | invoke | 写系统剪贴板 |
 | `launch:log` / `launch:status-event` | event | 主进程 → 渲染进程 |
 
-`CONTRACT_VERSION = 6`，preload 暴露为 `window.dshStarter.version`。
+`CONTRACT_VERSION = 7`，preload 暴露为 `window.dshStarter.version`。
 
 **新增一个能力的完整步骤（缺一步就会运行时报错）**
 
@@ -209,6 +213,8 @@ idle ──start()──> starting ──就绪行──> ready ──stop()/退
 | `copy.appName` | ≤ 40 字，空则回默认 |
 | `copy.title` / `copy.kicker` / `copy.readyNote` | ≤ 60 / 48 / 120 字，允许空（空=用内置或隐藏） |
 | `window.widthFactor` | 0.5 – 1 |
+| `animation.videoPath` | 绝对路径；空 = 关闭（不复制、不转码） |
+| `animation.playOnStart` / `fullscreen` / `sound` / `showHint` | 布尔，缺省回默认；声音默认关 |
 | `port` | 0 = 系统分配 |
 | `extraArgs` / `env` | 数组 / 键值对，逐项做类型检查 |
 
@@ -241,6 +247,19 @@ idle ──start()──> starting ──就绪行──> ready ──stop()/退
 `engine` 发 `log` 事件 → 主进程 `webContents.send` → `useLauncher` 收 → `lib/logHub.ts` 环形缓冲（上限 `MAX_CHUNKS = 600` / `MAX_CHARS = 480_000`，防止长跑吃内存）→ `TerminalPanel` 喂给 xterm。
 ANSI 颜色由 xterm 自己解析，主进程不做任何转义处理。
 
+### 6.7 启动动画（`dsh-media` + `StartupAnimation.tsx`）
+
+一段**本地视频**，开屏时盖在一层不透明幕布上，放完 / 跳过后再露出主界面。刻意不引入视频库、也不复制文件：
+
+- **只存路径**：`animation.videoPath` 是绝对路径，与背景图同一套约定（不复制、不转码、不占打包体积）。
+- **主进程供给**：启动时注册 privileged scheme `dsh-media`；`protocol.handle` 只认 `dsh-media://animation/video`，每次请求都从设置里取出路径（URL 里不带路径，渲染层拿不到任意文件，见 D-11）。按 `Range` 返回 206 + `Readable.toWeb(createReadStream(...))`，大文件流式读取，首帧不用等整个文件。
+- **全屏**：不另开窗口。渲染层先把幕布铺满（不透明），主进程再把主窗口 `setFullScreen(true)`；结束后先 `setFullScreen(false)`（幕布还盖着，看不见窗口跳变）→ 460ms 淡出 → 卸载。省掉了第二套 renderer 入口和一份 bundle。
+- **跳过**：Enter / Esc / 点幕布都行，350ms 内不算（躲开刚打开时的连点惯性）；另有 6s 未起播看门狗兜底。
+- **失败放行**：文件被删、编解码不支持、`play()` 被拒 → 直接淡出露出主界面（D-12）。启动动画永远不能挡住启动。
+- **每次运行只播一次**：`bootDone` 在 App 层，设置面板保存不会重播。
+
+体积：0 个运行时依赖、0 个打包资源；视频留在用户原地，项目只多几 KB 代码。
+
 ---
 
 ## 7. 渲染层结构
@@ -248,6 +267,7 @@ ANSI 颜色由 xterm 自己解析，主进程不做任何转义处理。
 ```
 App
 ├── BackgroundLayer        壁纸 + 压暗 + 模糊 + 暗角
+├── StartupAnimation       开屏视频幕布（z-index 90，可跳过，播完淡出）
 ├── TitleBar               品牌标 + 工具插槽
 │   ├── MoreMenu           更多：Web GUI 状态 / 掩码地址 / 打开 / 复制 / 日志
 │   └── 设置按钮
@@ -255,7 +275,7 @@ App
 ├── LaunchDock             右下唯一动作（启动 / 取消 / 停止）
 ├── TerminalPanel          日志抽屉（bottom: 100px，悬在 dock 上方）
 ├── SettingsDrawer         右侧内联浮动卡（inset: 44px 0 0）
-│   └── settings/*         背景 / 配色 / 窗口 / 文案 / 参数 / 环境变量
+│   └── settings/*         背景 / 启动动画 / 配色 / 窗口 / 文案 / 参数 / 环境变量
 ├── NoticeBar              轻提示（6 秒自动消失）
 └── ErrorNotice            失败面板
 ```
@@ -289,6 +309,10 @@ App
 | D-08 | 剪贴板走主进程 | 打包后复制无反应 | `file://` 页面没有安全上下文，`navigator.clipboard` 不可靠 |
 | D-09 | 不要用 GitHub 网页上传改多文件 | 历史里出现 `Add files via upload`，Markdown 被重排（`---` 变 `\---`） | 网页保存会走一遍格式化 |
 | D-10 | 不改 `productName` / `appId` | 所有用户配置"消失" | userData 目录名跟着变 |
+| D-11 | `dsh-media` 只服务 `animation.videoPath` 指向的那一个文件 | 变成任意文件流式读取的通道 | URL 里不出现路径；主进程每次请求都回查 `settings` |
+| D-12 | 启动动画任何失败都必须静默放行 | 文件坏了 / 编码不支持 → 卡在黑屏，应用打不开 | 幕布组件监听 `error`、看门狗 6s；失败即淡出，主界面早已在背后渲染好 |
+| D-13 | 冒烟脚本只收本次自己的进程子树 | 杀掉开发者正在运行的 `dsh`（退出码 `4294967295`） | 启动器给 dsh 也带 `--no-open`，按命令行匹配会命中真实会话；改为从 Electron pid 往下走 `ParentProcessId`（`scripts/smoke.ps1`） |
+| D-14 | `DSH_STARTER_USER_DATA` 必须先解析成绝对路径 | 主进程启动即抛 `Path must be absolute`，弹窗崩溃 | `app.setPath('userData', resolve(value))`；Electron 不接受相对路径 |
 
 ---
 
@@ -307,10 +331,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke.ps1 -Out .dev-
 | `-UserData <dir>` | 换配置目录（**必用**） |
 | `-NoAutostart` | 不启动 dsh，拍待机/空态 |
 | `-Ui a,b` | 点击 `[data-action]`，如 `settings,windowsec` |
+| `-SendKey <key>` | 截图前给页面发一个按键，如 `Enter`（跳过开屏动画） |
 | `-Exe <path>` | 用打包产物跑，而不是开发版 |
 | `-WindowCapture` | 额外拍一张含原生窗口按钮的合成图 |
 
-可用的 `data-action`：`start` `more` `open` `copy` `log` `settings` `advanced` `resetwin` `windowsec` `copysec` `workspaces`。
+可用的 `data-action`：`start` `more` `open` `copy` `log` `settings` `advanced` `resetwin` `windowsec` `copysec` `workspaces` `animationsec` `animationpick`。
 
 ### 9.2 调试旗标（`main/index.ts`）
 
@@ -322,6 +347,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke.ps1 -Out .dev-
 | `--capture-delay <ms>` | 额外等待 |
 | `--capture-window <file>` | 用 `desktopCapturer` 拍合成窗口（含系统按钮） |
 | `--ui <action[,action]>` | 捕获前依次点击 |
+| `--send-key <key>` | 捕获前发一个按键（走 Chromium 输入管线，能测快捷键） |
 | `--quit-while-running` | 跳过 `engine.stop()`，验证退出清理路径 |
 
 任一旗标存在即进入 smoke 模式：跳过单实例锁、权限放开 `display-capture`。
@@ -414,6 +440,9 @@ Release body 模板在仓库外的 `宣传/` 目录有一份可复用（下载�
 | 界面白屏 | preload 抛错（D-04） | 打开 DevTools 看 console；确认 preload 只 import 那三个模块 |
 | 设置保存后不生效 | normalize 把字段丢了 | 检查字段是否加进 `normalizeSettings` |
 | 截图是旧画面 | D-03 / 窗口被遮挡 | 见 §9.4 |
+| 开屏黑着不动 | 视频路径失效 / 编码不支持 | 检查 `settings.json` 的 `animation.videoPath`；mp4(H.264) / webm 最稳，失败本来会静默放行，仍在黑屏说明卡在别处 |
+| 主进程弹窗 `Path must be absolute` | `DSH_STARTER_USER_DATA` 传了相对路径 | 已修（D-14）；旧构建请传绝对路径 |
+| 冒烟把正在用的 dsh 杀了 | 旧版收尸脚本按命令行匹配 | 已修（D-13）；旧版请先关掉正在运行的启动器再冒烟 |
 | 打包 `EBUSY app.asar` | 输出目录被占用 | 换输出目录或先关掉正在运行的 exe |
 
 ---
@@ -426,6 +455,7 @@ Release body 模板在仓库外的 `宣传/` 目录有一份可复用（下载�
 4. **未签名** —— 可选 Azure Trusted Signing（约 $9.99/月）。
 5. **无首启引导** —— 空态卡片承担了说明。
 6. **macOS / Linux 打包未实测**。
+7. **启动动画只支持 Chromium 能解的格式**（mp4 / H.264、webm、ogv），不做转码；HEVC 之类会失败放行。播放器也不做音轨切换/字幕。
 
 ---
 
@@ -479,6 +509,8 @@ Release body 模板在仓库外的 `宣传/` 目录有一份可复用（下载�
 | 四色 / slots | 用户可编辑的四个颜色，其余颜色由它推导 |
 | 就绪行 | `dsh` 打印的 `dsh web: http://…?token=…` |
 | 掩码地址 | 把 `?token=` 换成 `••••••` 后展示的地址 |
+| 启动动画 / 开屏 | 开程序时先播的那段本地视频 |
+| 幕布 | 播放时盖住整个窗口的不透明黑层，播完淡出露出主界面 |
 
 ---
 

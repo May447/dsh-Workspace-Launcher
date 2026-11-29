@@ -1,7 +1,10 @@
+import { createReadStream, statSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, screen, session, shell } from 'electron'
+import { dirname, extname, join, resolve } from 'node:path'
+import { Readable } from 'node:stream'
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, protocol, screen, session, shell } from 'electron'
 import { CHANNELS, type LaunchStatus, type LauncherSettings, type LauncherWindow, type StartOptions, type WorkspaceEntry } from '@shared/contract'
+import { normalizeSettings } from '@shared/defaults'
 import { sizeFor } from '@shared/window-shape'
 import { LaunchEngine } from './engine'
 import { SettingsStore } from './settings-store'
@@ -12,7 +15,30 @@ import { SettingsStore } from './settings-store'
  * sandboxed dev loop and harmless in normal runs.
  */
 const userDataOverride = process.env['DSH_STARTER_USER_DATA']
-if (userDataOverride !== undefined && userDataOverride !== '') app.setPath('userData', userDataOverride)
+if (userDataOverride !== undefined && userDataOverride !== '') {
+  /* Electron insists on an absolute path; a relative dev value is resolved
+     against the working directory instead of crashing the whole main process. */
+  app.setPath('userData', resolve(userDataOverride))
+}
+
+/*
+ * The startup clip is the only thing served from here.
+ *
+ * A privileged scheme gives `<video>` a normal URL with Range support, so a
+ * large clip streams off disk instead of being base64'd through IPC (which
+ * would pin the whole file in the renderer heap). `standard`/`secure` make the
+ * origin usable for media; nothing else is ever exposed on this scheme.
+ */
+const MEDIA_SCHEME = 'dsh-media'
+protocol.registerSchemesAsPrivileged([
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+])
+
+/*
+ * A muted video autoplays fine, but with sound enabled the clip still has to
+ * start without a click: the app just opened, so no user gesture exists yet.
+ */
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 /** Flags that drive an unattended smoke run; all are ignored in normal launches. */
 interface DevFlags {
@@ -41,6 +67,12 @@ interface DevFlags {
    * window-controls overlay, so this is the only way to check that strip.
    */
   captureWindow?: string | undefined
+  /**
+   * `--send-key <key>`: send one keystroke to the page before capturing, so a
+   * keyboard path can be exercised headlessly (the startup clip's Enter skip is
+   * the first user). Electron accelerator names: `Enter`, `Escape`, `F5`…
+   */
+  sendKey?: string | undefined
 }
 
 function parseDevFlags(argv: readonly string[]): DevFlags {
@@ -60,13 +92,25 @@ function parseDevFlags(argv: readonly string[]): DevFlags {
     // Whitelisted shape: the value is interpolated into a selector.
     ui: ui !== undefined && /^[a-z]+(,[a-z]+)*$/.test(ui) ? ui : undefined,
     captureWindow: valueOf('--capture-window'),
+    // Whitelisted shape: the value is handed to `sendInputEvent`.
+    sendKey: (() => {
+      const key = valueOf('--send-key')
+      return key !== undefined && /^[A-Za-z0-9]+$/.test(key) ? key : undefined
+    })(),
   }
 }
 
 const devFlags = parseDevFlags(process.argv)
-const smokeMode = devFlags.autostart || devFlags.capture !== undefined || devFlags.dumpDom !== undefined || devFlags.ui !== undefined || devFlags.captureWindow !== undefined
+const smokeMode = devFlags.autostart || devFlags.capture !== undefined || devFlags.dumpDom !== undefined || devFlags.ui !== undefined || devFlags.captureWindow !== undefined || devFlags.sendKey !== undefined
 const settings = new SettingsStore()
 const engine = new LaunchEngine()
+
+/**
+ * Last settings snapshot, kept for the synchronous preload read and for the
+ * media protocol. `SettingsStore.get()` is the source of truth; this is only
+ * the copy hoisted so `settings:sync` can answer without an async hop.
+ */
+let settingsSnapshot: LauncherSettings | undefined
 
 let launcherWindow: BrowserWindow | undefined
 
@@ -132,6 +176,100 @@ function applyWindowShape(shape: LauncherWindow): void {
   launcherWindow.center()
 }
 
+/** MIME types Chromium in this Electron build can decode. */
+const VIDEO_TYPES: Readonly<Record<string, string>> = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/mp4',
+  '.webm': 'video/webm',
+  '.ogv': 'video/ogg',
+}
+
+/** Parse one `bytes=start-end` header into an inclusive slice of the file. */
+function parseRange(header: string | null, size: number): { start: number; end: number } | undefined {
+  if (header === null) return undefined
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (match === null) return undefined
+  const startText = match[1] ?? ''
+  const endText = match[2] ?? ''
+  if (startText === '' && endText === '') return undefined
+
+  let start: number
+  let end: number
+  if (startText === '') {
+    /* Suffix range: the last N bytes (`bytes=-1024`). */
+    const suffix = Number(endText)
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return undefined
+    start = Math.max(0, size - suffix)
+    end = size - 1
+  } else {
+    start = Number(startText)
+    end = endText === '' ? size - 1 : Math.min(Number(endText), size - 1)
+  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return undefined
+  if (start < 0 || start > end || start >= size) return undefined
+  return { start, end }
+}
+
+/** One byte range from disk as a web stream (`Response` accepts these directly). */
+function streamRange(path: string, start: number, end: number): ReadableStream<Uint8Array> {
+  return Readable.toWeb(createReadStream(path, { start, end })) as unknown as ReadableStream<Uint8Array>
+}
+
+/**
+ * Serve the startup clip to `<video>`.
+ *
+ * Only `dsh-media://animation/video` exists, and it resolves through the stored
+ * path every request — there is no path in the URL, so a compromised renderer
+ * cannot turn this channel into an arbitrary file reader (same rule as the
+ * backdrop image, see `background:load`).
+ */
+function registerMediaProtocol(): void {
+  protocol.handle(MEDIA_SCHEME, async (request) => {
+    const url = new URL(request.url)
+    if (url.hostname !== 'animation' || url.pathname !== '/video') return new Response(null, { status: 404 })
+
+    const current = await settings.get()
+    const path = current.animation.videoPath
+    if (path === null) return new Response(null, { status: 404 })
+
+    let size: number
+    try {
+      size = statSync(path).size
+    } catch {
+      /* Deleted or moved since it was picked: the renderer fails open. */
+      return new Response(null, { status: 404 })
+    }
+    if (size === 0) return new Response(null, { status: 404 })
+
+    const type = VIDEO_TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream'
+    const headers: Record<string, string> = {
+      'content-type': type,
+      'accept-ranges': 'bytes',
+      'cache-control': 'no-store',
+    }
+    if (request.method === 'HEAD') {
+      return new Response(null, { status: 200, headers: { ...headers, 'content-length': String(size) } })
+    }
+
+    const range = parseRange(request.headers.get('range'), size)
+    if (range === undefined) {
+      return new Response(streamRange(path, 0, size - 1), {
+        status: 200,
+        headers: { ...headers, 'content-length': String(size) },
+      })
+    }
+    return new Response(streamRange(path, range.start, range.end), {
+      status: 206,
+      headers: {
+        ...headers,
+        'content-length': String(range.end - range.start + 1),
+        'content-range': `bytes ${String(range.start)}-${String(range.end)}/${String(size)}`,
+      },
+    })
+  })
+}
+
 /** Only hand http(s) URLs to the OS; never `file:` etc. */
 function isHttpUrl(url: string): boolean {
   try {
@@ -166,9 +304,15 @@ async function startLaunch(options?: StartOptions): Promise<LaunchStatus> {
 }
 
 function registerIpc(): void {
+  /* The preload reads this before the first paint (see `readInitialSettings`). */
+  ipcMain.on(CHANNELS.settingsSync, (event) => {
+    event.returnValue = settingsSnapshot ?? normalizeSettings(undefined)
+  })
+
   ipcMain.handle(CHANNELS.settingsGet, async () => await settings.get())
   ipcMain.handle(CHANNELS.settingsSave, async (_event, next: LauncherSettings) => {
     const saved = await settings.save(next)
+    settingsSnapshot = saved
     applyWindowShape(saved.window)
     return saved
   })
@@ -230,6 +374,26 @@ function registerIpc(): void {
     const size = image.getSize()
     const scaled = size.width > 2560 ? image.resize({ width: 2560, quality: 'good' }) : image
     return `data:image/jpeg;base64,${scaled.toJPEG(82).toString('base64')}`
+  })
+
+  /* The clip itself is streamed by the `dsh-media` protocol; only the pick lives here. */
+  ipcMain.handle(CHANNELS.animationPick, async (): Promise<string | null> => {
+    const result = await dialog.showOpenDialog({
+      title: '选择启动动画',
+      properties: ['openFile'],
+      filters: [
+        { name: '视频', extensions: ['mp4', 'webm', 'mov', 'm4v', 'ogv'] },
+        { name: '所有文件', extensions: ['*'] },
+      ],
+    })
+    const first = result.filePaths[0]
+    return result.canceled || first === undefined ? null : first
+  })
+
+  ipcMain.handle(CHANNELS.windowFullscreen, (_event, on: unknown) => {
+    if (typeof on !== 'boolean') return
+    if (launcherWindow === undefined || launcherWindow.isDestroyed()) return
+    launcherWindow.setFullScreen(on)
   })
 }
 
@@ -313,6 +477,19 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
       // Let the transition (drawer slide, section expand) finish.
       await new Promise((resolve) => { setTimeout(resolve, 420) })
     }
+  }
+
+  /*
+   * One keystroke through Chromium's own input pipeline. Screenshots cannot
+   * prove a shortcut works, and `el.click()` bypasses hit testing — this is the
+   * cheapest honest check for keyboard-only paths.
+   */
+  if (devFlags.sendKey !== undefined) {
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode: devFlags.sendKey })
+    window.webContents.sendInputEvent({ type: 'keyUp', keyCode: devFlags.sendKey })
+    console.log(`smoke: sent key ${devFlags.sendKey}`)
+    // Long enough for the fade + the window resize that follows a skip.
+    await new Promise((resolve) => { setTimeout(resolve, 900) })
   }
 
   if (devFlags.dumpDom !== undefined) {
@@ -431,9 +608,11 @@ function hardenWebContents(contents: Electron.WebContents): void {
 
 if (hasSingleInstanceLock) void app.whenReady().then(async () => {
   registerIpc()
+  registerMediaProtocol()
   hardenSession()
   app.on('web-contents-created', (_event, contents) => { hardenWebContents(contents) })
   const current = await settings.get()
+  settingsSnapshot = current
   launcherWindow = createLauncherWindow(current.window)
 
   if (smokeMode) {

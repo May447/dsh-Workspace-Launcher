@@ -31,6 +31,7 @@
 | 可交互终端 | DSH Web GUI 右侧栏终端 | 已由 `terminal-controller` + `ui-sidebar-terminal` 提供；启动器只做入口提示，不重复造 pty |
 | 构建 | `electron-vite` | 主/预加载/渲染一套配置出三个产物 |
 | 设置持久化 | 自己写的 JSON + 原子写 | 就一个小文件，引入库不值 |
+| 开屏动画播放 | Chromium 自带 `<video>` + 主进程私有协议 `dsh-media` | 不引视频库、不复制文件；只存路径，带 Range 流式喂给播放器，项目体积 +0 |
 
 ## 接口设计
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { LauncherBackground, LauncherCopy, LauncherSettings, LauncherTheme, LauncherWindow } from '@shared/contract'
+import type { LauncherAnimation, LauncherBackground, LauncherCopy, LauncherSettings, LauncherTheme, LauncherWindow } from '@shared/contract'
 import { messageOf } from '../lib/errors'
 import {
   FONT_SIZE_RANGE,
@@ -16,6 +16,7 @@ import { SegmentedControl } from './settings/SegmentedControl'
 import type { SegmentedOption } from './settings/SegmentedControl'
 import { SettingField } from './settings/SettingField'
 import { BackgroundSection } from './settings/BackgroundSection'
+import { AnimationSection } from './settings/AnimationSection'
 import { ThemeSection } from './settings/ThemeSection'
 import { WindowSection } from './settings/WindowSection'
 import { Button } from './ui/Button'
@@ -141,6 +142,16 @@ export function SettingsDrawer({
     }
   }
 
+  /* Intro-video switches are the same idea: flip it, see it, keep it. */
+  const applyAnimation = async (animation: LauncherAnimation): Promise<void> => {
+    setSaveError(undefined)
+    try {
+      await onSave({ ...settings, animation })
+    } catch (error) {
+      setSaveError(messageOf(error))
+    }
+  }
+
   /* Window shape is applied by the main process as soon as the save lands. */
   const applyWindow = async (shape: LauncherWindow): Promise<void> => {
     setSaveError(undefined)
@@ -196,6 +207,17 @@ export function SettingsDrawer({
     }
   }
 
+  /* Same for the intro clip: the file is streamed from where it already lives. */
+  const pickVideo = async (): Promise<void> => {
+    try {
+      const path = await window.dshStarter.pickAnimationVideo()
+      if (path === null) return
+      await applyAnimation({ ...settings.animation, videoPath: path })
+    } catch (error) {
+      setSaveError(messageOf(error))
+    }
+  }
+
   return (
     <div
       className="drawer-layer"
@@ -217,6 +239,13 @@ export function SettingsDrawer({
             saving={saving}
             onApply={(background) => { void applyBackground(background) }}
             onPickImage={() => { void pickImage() }}
+          />
+
+          <AnimationSection
+            animation={settings.animation}
+            saving={saving}
+            onApply={(animation) => { void applyAnimation(animation) }}
+            onPickVideo={() => { void pickVideo() }}
           />
 
           <ThemeSection

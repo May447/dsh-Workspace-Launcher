@@ -1,4 +1,4 @@
-import type { LauncherBackground, LauncherCopy, LauncherSettings, LauncherTheme, LauncherWindow } from '@shared/contract'
+import type { LauncherAnimation, LauncherBackground, LauncherCopy, LauncherSettings, LauncherTheme, LauncherWindow } from '@shared/contract'
 
 /** Shipped theme: only the launch button and the settings panel read these. */
 export const DEFAULT_THEME: LauncherTheme = {
@@ -32,6 +32,19 @@ export const DEFAULT_WINDOW: LauncherWindow = {
   widthFactor: 0.8,
 }
 
+/**
+ * Shipped intro video settings: nothing plays until the user picks a clip.
+ * Sound stays off — a boot video that opens in someone's quiet room should not
+ * be the first thing the machine does out loud.
+ */
+export const DEFAULT_ANIMATION: LauncherAnimation = {
+  videoPath: null,
+  playOnStart: true,
+  fullscreen: true,
+  sound: false,
+  showHint: true,
+}
+
 /** Longest accepted value per copy field, so a pasted essay cannot break layout. */
 const COPY_LIMITS = { appName: 40, title: 60, kicker: 48, readyNote: 120 } as const
 
@@ -51,6 +64,7 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   terminalFontSize: 13,
   theme: { ...DEFAULT_THEME },
   background: { ...DEFAULT_BACKGROUND },
+  animation: { ...DEFAULT_ANIMATION },
   copy: { ...DEFAULT_COPY },
   window: { ...DEFAULT_WINDOW },
 }
@@ -69,9 +83,15 @@ function hexOf(value: unknown): string | undefined {
 
 /** Merge persisted JSON over the shipped defaults, dropping unknown/broken fields. */
 export function normalizeSettings(raw: unknown): LauncherSettings {
-  if (typeof raw !== 'object' || raw === null) return { ...DEFAULT_SETTINGS, theme: { ...DEFAULT_THEME } }
+  if (typeof raw !== 'object' || raw === null) {
+    return { ...DEFAULT_SETTINGS, theme: { ...DEFAULT_THEME }, animation: { ...DEFAULT_ANIMATION } }
+  }
   const input = raw as Record<string, unknown>
-  const merged: LauncherSettings = { ...DEFAULT_SETTINGS, theme: { ...DEFAULT_THEME } }
+  const merged: LauncherSettings = {
+    ...DEFAULT_SETTINGS,
+    theme: { ...DEFAULT_THEME },
+    animation: { ...DEFAULT_ANIMATION },
+  }
   if (typeof input.dshCommand === 'string' && input.dshCommand.trim() !== '') merged.dshCommand = input.dshCommand.trim()
   if (typeof input.profile === 'string' && input.profile.trim() !== '') merged.profile = input.profile.trim()
   if (Number.isInteger(input.port) && (input.port as number) >= 0 && (input.port as number) <= 65535) merged.port = input.port as number
@@ -121,6 +141,18 @@ export function normalizeSettings(raw: unknown): LauncherSettings {
         typeof shape.widthFactor === 'number' && shape.widthFactor >= 0.5 && shape.widthFactor <= 1
           ? shape.widthFactor
           : DEFAULT_WINDOW.widthFactor,
+    }
+  }
+  if (typeof input.animation === 'object' && input.animation !== null && !Array.isArray(input.animation)) {
+    const animation = input.animation as Record<string, unknown>
+    const flag = (value: unknown, fallback: boolean): boolean => (typeof value === 'boolean' ? value : fallback)
+    merged.animation = {
+      // An empty path means "off"; a moved or deleted file is handled at play time.
+      videoPath: typeof animation.videoPath === 'string' && animation.videoPath !== '' ? animation.videoPath : null,
+      playOnStart: flag(animation.playOnStart, DEFAULT_ANIMATION.playOnStart),
+      fullscreen: flag(animation.fullscreen, DEFAULT_ANIMATION.fullscreen),
+      sound: flag(animation.sound, DEFAULT_ANIMATION.sound),
+      showHint: flag(animation.showHint, DEFAULT_ANIMATION.showHint),
     }
   }
   if (typeof input.copy === 'object' && input.copy !== null && !Array.isArray(input.copy)) {

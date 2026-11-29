@@ -8,7 +8,7 @@
  */
 
 /** Bumped whenever a bridge shape changes incompatibly. */
-export const CONTRACT_VERSION = 6
+export const CONTRACT_VERSION = 7
 
 /**
  * User-rewritable strings and display switches.
@@ -69,6 +69,28 @@ export interface LauncherBackground {
   blur: number
 }
 
+/**
+ * Startup animation: a local video played over the launcher before the first
+ * screen is revealed.
+ *
+ * The clip is never copied or bundled — only the absolute path the user picked
+ * is stored, and the main process streams it over a private protocol. That is
+ * what keeps the app's own size flat: a 200 MB intro video costs the project
+ * nothing, because nothing of it ships inside the app.
+ */
+export interface LauncherAnimation {
+  /** Absolute path of a user-picked video; null = the feature is off. */
+  videoPath: string | null
+  /** Play once at app start, before the launcher is revealed. */
+  playOnStart: boolean
+  /** Stretch the window over the whole screen while the clip plays. */
+  fullscreen: boolean
+  /** Play the clip's audio; off by default so a boot clip never blasts sound. */
+  sound: boolean
+  /** Show the faint "Enter to skip" hint. */
+  showHint: boolean
+}
+
 /** How a launch is progressing, from the launcher's point of view. */
 export type LaunchPhase =
   /** Nothing is running. */
@@ -114,6 +136,8 @@ export interface LauncherSettings {
   theme: LauncherTheme
   /** Full-screen backdrop behind the whole launcher. */
   background: LauncherBackground
+  /** Optional local intro video played before the first screen. */
+  animation: LauncherAnimation
   /** Rewritable main-screen strings and display switches. */
   copy: LauncherCopy
   /** Window proportion; applied on launch and whenever it changes. */
@@ -179,6 +203,23 @@ export interface LauncherBridge {
    * on both `file:` and `http:` origins.
    */
   loadBackgroundImage(path: string): Promise<string | null>
+  /** Show the OS video picker; returns the chosen absolute path or null. */
+  pickAnimationVideo(): Promise<string | null>
+  /**
+   * Stretch or shrink the launcher window around the startup clip. The window
+   * never becomes a separate splash window: the renderer paints an opaque
+   * curtain and the main process resizes underneath it, so there is no second
+   * entry point and no extra bundle.
+   */
+  setFullscreen(on: boolean): Promise<void>
+  /**
+   * Settings read synchronously in the preload, before the renderer runs.
+   *
+   * Without it the first paint would show shipped defaults (theme, copy) until
+   * the async settings read resolves — a visible flash, and it would put the
+   * launcher UI on screen for a frame before the startup clip covers it.
+   */
+  initialSettings?: LauncherSettings | undefined
   /** Resolve the absolute path of a dropped file (drag & drop support). */
   pathForFile(file: File): string
   /**
@@ -257,6 +298,8 @@ export const TERMINAL_CHANNELS = {
 /** IPC channel names, kept together so main and preload cannot drift. */
 export const CHANNELS = {
   settingsGet: 'settings:get',
+  /** `sendSync`: the preload needs the settings before the first paint. */
+  settingsSync: 'settings:sync',
   settingsSave: 'settings:save',
   workspacePick: 'workspace:pick',
   launchStart: 'launch:start',
@@ -265,6 +308,8 @@ export const CHANNELS = {
   uiOpen: 'ui:open',
   backgroundPick: 'background:pick',
   backgroundLoad: 'background:load',
+  animationPick: 'animation:pick',
+  windowFullscreen: 'window:fullscreen',
   clipboardWrite: 'clipboard:write',
   logEvent: 'launch:log',
   statusEvent: 'launch:status-event',

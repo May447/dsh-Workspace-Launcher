@@ -97,6 +97,13 @@ pnpm dev
     "primary": "#5b8cff",
     "accent": "#8f6bff"
   },
+  "animation": {                    // 开屏动画：本地视频，只存路径，不复制文件
+    "videoPath": null,              // 绝对路径；null = 关闭
+    "playOnStart": true,            // 开程序时播放
+    "fullscreen": true,             // 播放时临时铺满屏幕，播完还原
+    "sound": false,                 // 默认静音
+    "showHint": true                // 显示「按 Enter 跳过」
+  },
   "workspaces": [{ "id": "…", "name": "…", "path": "…" }]
 }
 ```
@@ -131,6 +138,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke.ps1 -Out .dev-
 # -Ui settings,advanced    截图前依次点击 [data-action] 控件（打开设置、展开高级）
 # -Ui more,log             从「更多」菜单里展开日志
 # -Ui settings,copysec     滚到设置里的「文案」自定义区
+# -SendKey Enter           截图前发一个按键（跳过开屏动画）
 # -WindowCapture           额外存一张 <Out>-window.png，连原生窗口按钮一起拍
 ```
 
@@ -140,6 +148,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke.ps1 -Out .dev-
 - `--capture-delay <ms>`：截图前多等一会儿（等日志滚出来）
 - `--ui <action[,action]>`：截图前点击带 `data-action` 的控件，用来给面板/抽屉拍视觉回归图
 - `--capture-window <png>`：用 `desktopCapturer` 拍整窗（含系统窗口按钮），`--capture` 看不到那一条
+- `--send-key <key>`：截图前给页面发一个按键，用来验证快捷键（`Enter` 可跳过开屏动画）
 
 真实启动需要一个能用的 `dsh`。本机开发时可用 `.dev\dsh-web-test.cmd`（把 `DSH_HOME` 指到工作区内、跑 checkout 里的 CLI），把 `settings.json` 的 `dshCommand` 指向它即可。
 
@@ -191,6 +200,7 @@ pnpm run dist     # 当前平台的安装包（Windows 走 NSIS）
 - 后台隐藏跑 `dsh` 子进程（无控制台窗口）；就绪后**只在系统浏览器打开**（内嵌窗口已移除）
 - 四色主题（背景/卡片/主色/强调）：8 套 ColorHunt 风预设 + 自定义，**只作用于启动按钮和设置面板**；文字、边框、内凹输入面全部由四色推导，浅色主题也保证对比度
 - **高自定义**：窗口比例（16:9 / 16:10 / 21:9 / 2:1）与宽度占比可调、改完立即生效；大标题、品牌名、标题上方小字、就绪后那句、是否显示路径都能改（设置 → 文案，大标题留空则用工作区名），工作区可原地重命名；设置面板（内联浮卡）另有背景 / 配色 / 就绪方式 / 字号 / 高级（命令、模式、端口、参数、环境变量）
+- **开屏动画**：一段本地视频，打开启动器时先播（设置 → 启动动画，或直接把视频拖进窗口）；可临时铺满屏幕、可开声音、可显示跳过提示；Enter / Esc / 点一下随时跳过；视频只存路径、由主进程流式读取，**不复制、不转码、不占安装包**，文件坏了也只会静默跳过、绝不挡住启动
 - 可交互终端复用 DSH Web GUI 右侧栏；electron-builder 打包（NSIS/dmg/AppImage，ASCII 路径构建）
 
 已知未做：界面文案 i18n（目前只有中文）；首启引导；打包未签名。
