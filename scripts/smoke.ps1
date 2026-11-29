@@ -15,6 +15,8 @@ param(
   [switch]$NoAutostart,
   # Click a `[data-action]` control first, e.g. 'settings' or 'log'.
   [string]$Ui = '',
+  # Send one keystroke to the page before capturing, e.g. 'Enter' to skip an intro.
+  [string]$SendKey = '',
   # Packaged exe to test instead of the dev electron binary.
   [string]$Exe = '',
   # Also grab the composited window (native min/max/close included).
@@ -23,7 +25,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if ($UserData -eq '') { $UserData = Join-Path ([System.IO.Path]::GetTempPath()) 'DSH-starter-smoke' }
+if ($UserData -eq '') {
+  $UserData = Join-Path ([System.IO.Path]::GetTempPath()) 'DSH-starter-smoke'
+} elseif (-not [System.IO.Path]::IsPathRooted($UserData)) {
+  # Electron's setPath() rejects relative paths: resolve once, right here.
+  $UserData = Join-Path $root $UserData
+}
 if ($Exe -ne '') {
   $exe = $Exe
   $appArg = @()
@@ -40,6 +47,7 @@ Remove-Item $png, $txt, $log -Force -ErrorAction SilentlyContinue
 $appArgs = $appArg + @('--no-sandbox')
 if (-not $NoAutostart) { $appArgs += '--autostart' }
 if ($Ui -ne '') { $appArgs += @('--ui', $Ui) }
+if ($SendKey -ne '') { $appArgs += @('--send-key', $SendKey) }
 $appArgs += @('--capture', $png, '--dump-dom', $txt, '--capture-delay', "$Delay")
 $winPng = ''
 if ($WindowCapture) {
@@ -72,11 +80,29 @@ if (-not $proc.HasExited) {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 }
 
-$orphans = Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
-  Where-Object { $_.CommandLine -match 'bin\.js" "web" "--no-open"' }
-if ($orphans) {
-  Write-Host "smoke: killing $($orphans.Count) orphan(s)"
-  $orphans | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# Reap only this run's own child tree.
+#
+# The old version matched every `node bin.js web --no-open` on the machine, which
+# is exactly how a smoke run killed the developer's live DSH session: the
+# launcher always passes `--no-open`, so a running session looks identical.
+# ParentProcessId survives its creator's death, so walking down from this
+# Electron pid still finds the workers after the app is gone.
+$snapshot = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId
+$victims = New-Object System.Collections.Generic.List[int]
+$frontier = @($proc.Id)
+while ($frontier.Count -gt 0) {
+  $next = @()
+  foreach ($parentId in $frontier) {
+    $next += @($snapshot | Where-Object { $_.ParentProcessId -eq $parentId } | ForEach-Object { $_.ProcessId })
+  }
+  foreach ($childId in $next) {
+    if (-not $victims.Contains([int]$childId)) { [void]$victims.Add([int]$childId) }
+  }
+  $frontier = $next
+}
+if ($victims.Count -gt 0) {
+  Write-Host "smoke: killing $($victims.Count) descendant(s)"
+  foreach ($victimId in $victims) { Stop-Process -Id $victimId -Force -ErrorAction SilentlyContinue }
 } else {
   Write-Host 'smoke: no dsh orphans'
 }
