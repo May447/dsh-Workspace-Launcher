@@ -1,8 +1,8 @@
 # 开发与维护文档
 
 > 面向接手维护的人和 AI agent。目标：**读完这一份就能改代码、能验证、能发版**，不用回头问原作者。
-> 仓库：`May447/dsh-Workspace-Launcher`（产品名仍是 DSH-starter）｜ 版本：0.1.0 ｜ 许可：MIT
-> 最后更新：2026-11-29，对应 commit `45d9e21`
+> 仓库：`May447/dsh-Workspace-Launcher`（产品名仍是 DSH-starter）｜ 版本：0.2.0 ｜ 许可：MIT
+> 最后更新：2026-11-29（v0.2.0 发布：启动动画 + 冒烟收尸修复）
 
 ---
 

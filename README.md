@@ -44,12 +44,12 @@ v0.1 可用。已落地：Electron + React + electron-vite 工程、IPC 契约�
 
 ## 安装（不想编译）
 
-去 [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) 下载对应产物（当前版本 **v0.1.0**，文件名里的 `0.1.0` 会随版本变）：
+去 [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) 下载对应产物（当前版本 **v0.2.0**，文件名里的 `0.2.0` 会随版本变）：
 
 | 产物 | 适合 |
 | --- | --- |
-| `DSH-starter-Setup-0.1.0.exe` | 常规安装：可选安装路径，建桌面 / 开始菜单快捷方式 |
-| `DSH-starter-0.1.0-portable.exe` | 单文件便携版，免安装，放 U 盘也能跑 |
+| `DSH-starter-Setup-0.2.0.exe` | 常规安装：可选安装路径，建桌面 / 开始菜单快捷方式 |
+| `DSH-starter-0.2.0-portable.exe` | 单文件便携版，免安装，放 U 盘也能跑 |
 | `.dmg` / `.AppImage` | macOS / Linux |
 
 前提：本机有可用的 `dsh`（PATH 上，或在设置里填绝对路径）。**启动器自己不带 dsh。**

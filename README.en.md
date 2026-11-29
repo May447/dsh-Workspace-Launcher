@@ -44,12 +44,12 @@ v0.1. Working: Electron + React + electron-vite project, IPC contract, settings 
 
 ## Install (no toolchain needed)
 
-Grab a build from [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) (current: **v0.1.0**; the version in each filename changes with the release):
+Grab a build from [Releases](https://github.com/May447/dsh-Workspace-Launcher/releases/latest) (current: **v0.2.0**; the version in each filename changes with the release):
 
 | Artifact | Use |
 | --- | --- |
-| `DSH-starter-Setup-0.1.0.exe` | Normal install: pick a path, get desktop / start-menu shortcuts |
-| `DSH-starter-0.1.0-portable.exe` | Single-file portable build, no install |
+| `DSH-starter-Setup-0.2.0.exe` | Normal install: pick a path, get desktop / start-menu shortcuts |
+| `DSH-starter-0.2.0-portable.exe` | Single-file portable build, no install |
 | `.dmg` / `.AppImage` | macOS / Linux |
 
 A working `dsh` is still required (on `PATH`, or an absolute path in Settings). **The launcher does not bundle dsh.**
