@@ -105,6 +105,8 @@ pnpm dev
 
 ## 开发
 
+> 详细的架构、契约流程、不可回归约束、调试手法与发版步骤见 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**；设计取向见 [docs/DESIGN.md](docs/DESIGN.md)。
+
 ```bash
 pnpm install
 pnpm dev        # electron-vite 热更新
